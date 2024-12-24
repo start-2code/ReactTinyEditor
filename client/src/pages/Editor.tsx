@@ -10,6 +10,7 @@ export function Editor() {
   const [content, setContent] = useState('');
   const [isPreview, setIsPreview] = useState(false);
   const [isEditorReady, setIsEditorReady] = useState(false);
+  const [quizScore, setQuizScore] = useState<{ score: number, total: number } | null>(null);
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
 
@@ -21,7 +22,7 @@ export function Editor() {
 
   const saveMutation = useMutation({
     mutationFn: async (content: string) => {
-      const response = await fetch('/api/content', {
+      const response = await fetch('/api/quizzes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -32,22 +33,59 @@ export function Editor() {
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(errorText || 'Failed to save content');
+        throw new Error(errorText || 'Failed to save quiz');
       }
 
       return response.json();
     },
     onSuccess: (data) => {
-      console.log('Saved content:', data.content);
       toast({
         title: "Success",
-        description: "Content saved successfully",
+        description: "Quiz saved successfully",
       });
     },
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to save content",
+        description: error.message || "Failed to save quiz",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const saveAttemptMutation = useMutation({
+    mutationFn: async ({ score, maxScore, answers }: { score: number; maxScore: number; answers: any[] }) => {
+      const response = await fetch('/api/quiz-attempts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          quizId: 1, // In a real app, this would be the actual quiz ID
+          userId: 1,  // In a real app, this would be the logged-in user's ID
+          score,
+          maxScore,
+          answers,
+        }),
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to save quiz attempt');
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Success",
+        description: "Quiz attempt saved successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to save quiz attempt",
         variant: "destructive",
       });
     },
@@ -58,21 +96,37 @@ export function Editor() {
     if (!previewContainer) return;
 
     const selects = previewContainer.querySelectorAll('select[data-correct-answer]');
+    let score = 0;
+    const total = selects.length;
+    const answers: { value: string; isCorrect: boolean }[] = [];
+
     selects.forEach(select => {
       const correctAnswer = (select as HTMLSelectElement).getAttribute('data-correct-answer');
       const selectedValue = (select as HTMLSelectElement).value;
+      const isCorrect = selectedValue === correctAnswer;
+
+      answers.push({
+        value: selectedValue,
+        isCorrect,
+      });
 
       if (selectedValue === '') {
         select.classList.remove('border-green-500', 'border-red-500');
         select.classList.add('border-yellow-500');
-      } else if (selectedValue === correctAnswer) {
+      } else if (isCorrect) {
         select.classList.remove('border-yellow-500', 'border-red-500');
         select.classList.add('border-green-500');
+        score++;
       } else {
         select.classList.remove('border-yellow-500', 'border-green-500');
         select.classList.add('border-red-500');
       }
     });
+
+    setQuizScore({ score, total });
+
+    // Save the quiz attempt
+    saveAttemptMutation.mutate({ score, maxScore: total, answers });
   };
 
   const handleSave = () => {
@@ -200,10 +254,16 @@ export function Editor() {
               className="preview-container prose max-w-none"
               dangerouslySetInnerHTML={{ __html: transformContent(content) }} 
             />
-            <div className="flex justify-end mt-4">
+            <div className="flex justify-between items-center mt-4">
+              {quizScore && (
+                <div className="text-lg font-medium">
+                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score/quizScore.total) * 100)}%)
+                </div>
+              )}
               <Button
                 onClick={handleSubmitQuiz}
                 className="flex items-center gap-2"
+                disabled={saveAttemptMutation.isPending}
               >
                 <CheckCircle className="w-4 h-4" />
                 Submit Answers
