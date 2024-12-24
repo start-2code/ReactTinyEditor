@@ -13,6 +13,13 @@ export function Editor() {
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
 
+  // Sync content with editor when it becomes ready
+  useEffect(() => {
+    if (isEditorReady && editorRef.current) {
+      editorRef.current.setContent(content);
+    }
+  }, [isEditorReady, content]);
+
   const saveMutation = useMutation({
     mutationFn: async (content: string) => {
       const response = await fetch('/api/content', {
@@ -61,6 +68,7 @@ export function Editor() {
       const currentContent = editorRef.current.getContent();
       console.log('Content being saved:', currentContent);
       saveMutation.mutate(currentContent);
+      setContent(currentContent); // Update state with latest content
     }
   };
 
@@ -76,8 +84,8 @@ export function Editor() {
 
     if (editorRef.current) {
       if (isPreview) {
-        // When switching back to editor, restore the saved content
-        editorRef.current.setContent(content);
+        // When switching back to editor, content is already in state
+        // useEffect will handle setting the content
       } else {
         // When switching to preview, save the current content
         const currentContent = editorRef.current.getContent();
