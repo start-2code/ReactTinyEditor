@@ -98,12 +98,13 @@ export function Editor() {
               plugins: [
                 'advlist', 'autolink', 'lists', 'link', 'image', 'charmap',
                 'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',
-                'insertdatetime', 'media', 'table', 'preview', 'help', 'wordcount'
+                'insertdatetime', 'media', 'table', 'preview', 'help', 'wordcount',
+                'wordlistblock', 'makegap', 'makeworddrop'
               ],
               toolbar: 'undo redo | blocks | ' +
                 'bold italic forecolor | alignleft aligncenter ' +
                 'alignright alignjustify | bullist numlist outdent indent | ' +
-                'removeformat | help',
+                'removeformat | wordlistblock makegap makeworddrop | help',
               content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
               skin: "oxide",
               content_css: "default",
