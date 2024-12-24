@@ -75,8 +75,14 @@ export function Editor() {
     }
 
     if (editorRef.current) {
-      const currentContent = editorRef.current.getContent();
-      setContent(currentContent);
+      if (isPreview) {
+        // When switching back to editor, restore the content
+        editorRef.current.setContent(content);
+      } else {
+        // When switching to preview, save the current content
+        const currentContent = editorRef.current.getContent();
+        setContent(currentContent);
+      }
       setIsPreview(!isPreview);
     }
   };
@@ -121,7 +127,7 @@ export function Editor() {
             init={{
               base_url: '/tinymce',
               height: 500,
-              plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code makegap fullscreen searchreplace accordion pagebreak",
+              plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak",
               toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
               toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak",
               content_css: "/tinymce/css/tinymce.css",
