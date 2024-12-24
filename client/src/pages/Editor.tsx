@@ -2,10 +2,9 @@ import { useState, useRef, useEffect } from 'react';
 import { Editor as TinyMCEEditor } from '@tinymce/tinymce-react';
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Eye, Save, Edit2 } from 'lucide-react';
+import { Eye, Save, Edit2, CheckCircle } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from '@tanstack/react-query';
-import { Input } from "@/components/ui/input";
 
 export function Editor() {
   const [content, setContent] = useState('');
@@ -14,7 +13,6 @@ export function Editor() {
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
 
-  // Sync content with editor when it becomes ready
   useEffect(() => {
     if (isEditorReady && editorRef.current && !isPreview) {
       editorRef.current.setContent(content);
@@ -55,6 +53,28 @@ export function Editor() {
     },
   });
 
+  const handleSubmitQuiz = () => {
+    const previewContainer = document.querySelector('.preview-container');
+    if (!previewContainer) return;
+
+    const selects = previewContainer.querySelectorAll('select[data-correct-answer]');
+    selects.forEach(select => {
+      const correctAnswer = (select as HTMLSelectElement).getAttribute('data-correct-answer');
+      const selectedValue = (select as HTMLSelectElement).value;
+
+      if (selectedValue === '') {
+        select.classList.remove('border-green-500', 'border-red-500');
+        select.classList.add('border-yellow-500');
+      } else if (selectedValue === correctAnswer) {
+        select.classList.remove('border-yellow-500', 'border-red-500');
+        select.classList.add('border-green-500');
+      } else {
+        select.classList.remove('border-yellow-500', 'border-green-500');
+        select.classList.add('border-red-500');
+      }
+    });
+  };
+
   const handleSave = () => {
     if (!isEditorReady) {
       toast({
@@ -69,7 +89,7 @@ export function Editor() {
       const currentContent = editorRef.current.getContent();
       console.log('Content being saved:', content);
       saveMutation.mutate(content);
-      setContent(content); // Update state with latest content
+      setContent(content);
     }
   };
 
@@ -85,11 +105,8 @@ export function Editor() {
 
     if (editorRef.current) {
       if (isPreview) {
-        // When switching back to editor mode
-        console.log('Switching to edit mode - Current content:', content);
         editorRef.current.setContent(content);
       } else {
-        // When switching to preview mode
         const currentContent = editorRef.current.getContent();
         setContent(currentContent);
       }
@@ -97,20 +114,16 @@ export function Editor() {
     }
   };
 
-  // Function to transform content for preview mode
   const transformContent = (htmlContent: string) => {
-    // First, handle cloze tags
     let transformedContent = htmlContent.replace(
       /<cloze>(.*?)<\/cloze>/g, 
       (_match, text) => `<input type="text" class="border border-gray-300 rounded px-2 py-1 mx-1" placeholder="${text}" />`
     );
 
-    // Then, handle dropdown tags
     transformedContent = transformedContent.replace(
       /<dropdown items="(.*?)"(?:\s+randomize="(\d*)")?\s*>(.*?)<\/dropdown>/g,
       (match, itemsStr, randomize, label) => {
         try {
-          // Replace HTML entities before parsing
           const decodedItemsStr = itemsStr
             .replace(/&quot;/g, '"')
             .replace(/&apos;/g, "'")
@@ -124,13 +137,11 @@ export function Editor() {
             return match;
           }
 
-          // Add the label text as an option if it's not already included
           const allOptions = [...items];
           if (!allOptions.includes(label)) {
             allOptions.push(label);
           }
 
-          // Randomize options if requested
           if (randomize) {
             for (let i = allOptions.length - 1; i > 0; i--) {
               const j = Math.floor(Math.random() * (i + 1));
@@ -138,20 +149,18 @@ export function Editor() {
             }
           }
 
-          // Create options HTML
           const options = allOptions.map((item: string) => 
             `<option value="${item}">${item}</option>`
           ).join('');
 
-          // Create select element with empty default selection
-          return `<select class="border border-gray-300 rounded px-2 py-1 mx-1">
+          return `<select data-correct-answer="${label}" class="border-2 border-gray-300 rounded px-2 py-1 mx-1 transition-colors duration-200">
             <option value="" disabled selected>Select an option...</option>
             ${options}
           </select>`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
           console.log('Original items string:', itemsStr);
-          return match; // Return original content if parsing fails
+          return match;
         }
       }
     );
@@ -186,10 +195,21 @@ export function Editor() {
         </div>
 
         {isPreview ? (
-          <div 
-            className="prose max-w-none"
-            dangerouslySetInnerHTML={{ __html: transformContent(content) }} 
-          />
+          <div className="space-y-4">
+            <div 
+              className="preview-container prose max-w-none"
+              dangerouslySetInnerHTML={{ __html: transformContent(content) }} 
+            />
+            <div className="flex justify-end mt-4">
+              <Button
+                onClick={handleSubmitQuiz}
+                className="flex items-center gap-2"
+              >
+                <CheckCircle className="w-4 h-4" />
+                Submit Answers
+              </Button>
+            </div>
+          </div>
         ) : (
           <TinyMCEEditor
             onInit={(evt, editor) => {
