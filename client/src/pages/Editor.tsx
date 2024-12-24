@@ -116,21 +116,23 @@ export function Editor() {
               editorRef.current = editor;
               setIsEditorReady(true);
             }}
-            initialValue={content}
-            value={content}
-            onEditorChange={(newContent) => {
-              setContent(newContent);
-            }}
             init={{
               base_url: '/tinymce',
               height: 500,
-              plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code makegap fullscreen searchreplace accordion pagebreak",
-              toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
-              toolbar2: "wordlistblock makeworddrop makegap makedropdown fullscreen code searchreplace accordion pagebreak",
-              content_css: "/tinymce/css/tinymce.css",
-              extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
+              menubar: true,
+              plugins: [
+                'advlist', 'autolink', 'lists', 'link', 'image', 'charmap',
+                'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',
+                'insertdatetime', 'media', 'table', 'preview', 'help', 'wordcount',
+                'wordlistblock', 'makegap', 'makeworddrop', 'codesample'
+              ],
+              toolbar: 'undo redo | blocks | ' +
+                'bold italic forecolor | alignleft aligncenter ' +
+                'alignright alignjustify | bullist numlist outdent indent | ' +
+                'removeformat | wordlistblock makegap makeworddrop | code codesample | help',
               content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
               skin: "oxide",
+              content_css: "default",
               promotion: false,
               codesample_languages: [
                 { text: 'HTML/XML', value: 'markup' },
