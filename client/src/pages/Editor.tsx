@@ -125,17 +125,39 @@ export function Editor() {
         isCorrect,
       });
 
+      // Remove all existing state classes first
+      select.classList.remove('border-yellow-500', 'border-green-500', 'border-red-500');
+
+      // Add the appropriate class based on the state
       if (selectedValue === '') {
-        select.classList.remove('border-green-500', 'border-red-500');
-        select.classList.add('border-yellow-500');
+        select.classList.add('border-2', 'border-yellow-500');
       } else if (isCorrect) {
-        select.classList.remove('border-yellow-500', 'border-red-500');
-        select.classList.add('border-green-500');
+        select.classList.add('border-2', 'border-green-500');
         score++;
       } else {
-        select.classList.remove('border-yellow-500', 'border-green-500');
-        select.classList.add('border-red-500');
+        select.classList.add('border-2', 'border-red-500');
       }
+
+      // Add a tooltip or feedback message
+      const feedbackSpan = document.createElement('span');
+      feedbackSpan.className = 'ml-2 text-sm';
+      if (selectedValue === '') {
+        feedbackSpan.textContent = 'Please select an answer';
+        feedbackSpan.className += ' text-yellow-500';
+      } else if (isCorrect) {
+        feedbackSpan.textContent = 'Correct!';
+        feedbackSpan.className += ' text-green-500';
+      } else {
+        feedbackSpan.textContent = `Incorrect. The correct answer was: ${correctAnswer}`;
+        feedbackSpan.className += ' text-red-500';
+      }
+
+      // Remove any existing feedback span
+      const existingFeedback = select.nextElementSibling;
+      if (existingFeedback && existingFeedback.tagName === 'SPAN') {
+        existingFeedback.remove();
+      }
+      select.parentNode?.insertBefore(feedbackSpan, select.nextSibling);
     });
 
     setQuizScore({ score, total });
@@ -217,10 +239,15 @@ export function Editor() {
             `<option value="${item}">${item}</option>`
           ).join('');
 
-          return `<select data-correct-answer="${label}" class="border-2 border-gray-300 rounded px-2 py-1 mx-1 transition-colors duration-200">
-            <option value="" disabled selected>Select an option...</option>
-            ${options}
-          </select>`;
+          return `<div class="my-2">
+            <select 
+              data-correct-answer="${label}" 
+              class="border-2 border-gray-300 rounded px-2 py-1 mx-1 transition-colors duration-200 min-w-[200px]"
+            >
+              <option value="" disabled selected>Select an option...</option>
+              ${options}
+            </select>
+          </div>`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
           console.log('Original items string:', itemsStr);
