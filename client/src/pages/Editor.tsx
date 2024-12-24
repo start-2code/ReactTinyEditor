@@ -99,15 +99,27 @@ export function Editor() {
                 'advlist', 'autolink', 'lists', 'link', 'image', 'charmap',
                 'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',
                 'insertdatetime', 'media', 'table', 'preview', 'help', 'wordcount',
-                'wordlistblock', 'makegap', 'makeworddrop'
+                'wordlistblock', 'makegap', 'makeworddrop', 'codesample'
               ],
               toolbar: 'undo redo | blocks | ' +
                 'bold italic forecolor | alignleft aligncenter ' +
                 'alignright alignjustify | bullist numlist outdent indent | ' +
-                'removeformat | wordlistblock makegap makeworddrop | help',
+                'removeformat | wordlistblock makegap makeworddrop | code codesample | help',
               content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
               skin: "oxide",
               content_css: "default",
+              codesample_languages: [
+                { text: 'HTML/XML', value: 'markup' },
+                { text: 'JavaScript', value: 'javascript' },
+                { text: 'CSS', value: 'css' },
+                { text: 'PHP', value: 'php' },
+                { text: 'Ruby', value: 'ruby' },
+                { text: 'Python', value: 'python' },
+                { text: 'Java', value: 'java' },
+                { text: 'C', value: 'c' },
+                { text: 'C#', value: 'csharp' },
+                { text: 'C++', value: 'cpp' }
+              ],
             }}
           />
         )}
