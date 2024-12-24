@@ -92,6 +92,7 @@ export function Editor() {
           <TinyMCEEditor
             onInit={(evt, editor) => editorRef.current = editor}
             init={{
+              base_url: '/tinymce', // Point to local TinyMCE installation
               height: 500,
               menubar: true,
               plugins: [

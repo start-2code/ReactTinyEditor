@@ -1,0 +1,55 @@
+body {
+  line-height: 1.2;
+}
+
+cloze,
+dropdown,
+worddrop {
+  background-color: #fdc4a9;
+  color: #000000;
+  text-decoration: none;
+  border-style: solid;
+  border-width: 1px;
+  padding-top: 2px;
+  padding-bottom: 0px;
+  border-color: chocolate;
+  cursor: pointer;
+}
+
+dropdown::before {
+  content: url("/images/dropdown.png");
+  vertical-align: sub;
+}
+
+worddrop::before {
+  content: url("/images/wordlist/worddrop.png");
+  vertical-align: sub;
+}
+
+.wordlistblock {
+  height: 30px;
+  line-height: 30px;
+  width: 100%;
+  background-color: #eee;
+  border: 1px solid #000;
+  padding: 1px;
+  text-align: center;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+cloze[title] {
+  pointer-events: none;
+}
+
+cloze[alternatives]:hover:after {
+  content: attr(alternatives);
+  position: absolute;
+  z-index: 9999;
+  padding: 5px;
+  background-color: #333;
+  color: #fff;
+  border-radius: 5px;
+  font-size: 14px;
+}
+table tr {vertical-align: top !important; }
