@@ -77,7 +77,7 @@ export function Editor() {
     if (editorRef.current) {
       if (isPreview) {
         // When switching back to editor, restore the content
-        editorRef.current.setContent(content);
+        editorRef.current.setContent("hello world");
       } else {
         // When switching to preview, save the current content
         const currentContent = editorRef.current.getContent();
