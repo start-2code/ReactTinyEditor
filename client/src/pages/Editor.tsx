@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Eye, Save, Edit2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from '@tanstack/react-query';
+import { Input } from "@/components/ui/input";
 
 export function Editor() {
   const [content, setContent] = useState('');
@@ -15,10 +16,10 @@ export function Editor() {
 
   // Sync content with editor when it becomes ready
   useEffect(() => {
-    if (isEditorReady && editorRef.current) {
+    if (isEditorReady && editorRef.current && !isPreview) {
       editorRef.current.setContent(content);
     }
-  }, [isEditorReady, content]);
+  }, [isEditorReady, content, isPreview]);
 
   const saveMutation = useMutation({
     mutationFn: async (content: string) => {
@@ -42,7 +43,7 @@ export function Editor() {
       console.log('Saved content:', data.content);
       toast({
         title: "Success",
-        description: "Content saved successfully. Content preview shown in console.",
+        description: "Content saved successfully",
       });
     },
     onError: (error: Error) => {
@@ -73,7 +74,6 @@ export function Editor() {
   };
 
   const togglePreview = () => {
-    console.log('Preview called');
     if (!isEditorReady) {
       toast({
         title: "Error",
@@ -85,16 +85,25 @@ export function Editor() {
 
     if (editorRef.current) {
       if (isPreview) {
-        // When switching back to editor, content is already in state
-        // useEffect will handle setting the content
-        console.log('Edit mode selected - Current content:', content);
+        // When switching back to editor mode
+        console.log('Switching to edit mode - Current content:', content);
+        editorRef.current.setContent(content);
       } else {
-        // When switching to preview, save the current content
+        // When switching to preview mode
         const currentContent = editorRef.current.getContent();
         setContent(currentContent);
       }
       setIsPreview(!isPreview);
     }
+  };
+
+  // Function to transform content for preview mode
+  const transformContent = (htmlContent: string) => {
+    // Replace <cloze>text</cloze> with input boxes
+    return htmlContent.replace(
+      /<cloze>(.*?)<\/cloze>/g, 
+      (_match, text) => `<input type="text" class="border border-gray-300 rounded px-2 py-1 mx-1" placeholder="${text}" />`
+    );
   };
 
   return (
@@ -126,7 +135,7 @@ export function Editor() {
         {isPreview ? (
           <div 
             className="prose max-w-none"
-            dangerouslySetInnerHTML={{ __html: content }} 
+            dangerouslySetInnerHTML={{ __html: transformContent(content) }} 
           />
         ) : (
           <TinyMCEEditor
@@ -134,19 +143,18 @@ export function Editor() {
               editorRef.current = editor;
               setIsEditorReady(true);
             }}
+            initialValue={content}
             init={{
               base_url: '/tinymce',
               height: 500,
-              plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak",
-              toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
-              toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak",
+              plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
+              toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table ",
+              toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample",
               content_css: "/tinymce/css/tinymce.css",
               extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
-
               menubar: false,
               content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
               skin: "oxide",
-
               promotion: false,
               codesample_languages: [
                 { text: 'HTML/XML', value: 'markup' },
