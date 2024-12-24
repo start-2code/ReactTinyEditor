@@ -67,9 +67,9 @@ export function Editor() {
 
     if (editorRef.current) {
       const currentContent = editorRef.current.getContent();
-      console.log('Content being saved:', currentContent);
-      saveMutation.mutate(currentContent);
-      setContent(currentContent); // Update state with latest content
+      console.log('Content being saved:', content);
+      saveMutation.mutate(content);
+      setContent(content); // Update state with latest content
     }
   };
 
@@ -99,11 +99,38 @@ export function Editor() {
 
   // Function to transform content for preview mode
   const transformContent = (htmlContent: string) => {
-    // Replace <cloze>text</cloze> with input boxes
-    return htmlContent.replace(
+    // First, handle cloze tags
+    let transformedContent = htmlContent.replace(
       /<cloze>(.*?)<\/cloze>/g, 
       (_match, text) => `<input type="text" class="border border-gray-300 rounded px-2 py-1 mx-1" placeholder="${text}" />`
     );
+
+    // Then, handle dropdown tags
+    transformedContent = transformedContent.replace(
+      /<dropdown items="(.*?)"(?:\s+randomize="(\d*)")?\s*>(.*?)<\/dropdown>/g,
+      (match, itemsStr, randomize, label) => {
+        try {
+          // Parse the items array from the string
+          const items = JSON.parse(itemsStr);
+
+          // Create options HTML
+          const options = items.map((item: string) => 
+            `<option value="${item}">${item}</option>`
+          ).join('');
+
+          // Create select element
+          return `<select class="border border-gray-300 rounded px-2 py-1 mx-1">
+            <option value="" disabled selected>${label}</option>
+            ${options}
+          </select>`;
+        } catch (error) {
+          console.error('Error parsing dropdown items:', error);
+          return match; // Return original content if parsing fails
+        }
+      }
+    );
+
+    return transformedContent;
   };
 
   return (
@@ -147,9 +174,9 @@ export function Editor() {
             init={{
               base_url: '/tinymce',
               height: 500,
-              plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
+              plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample ",
               toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table ",
-              toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample",
+              toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
               content_css: "/tinymce/css/tinymce.css",
               extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
               menubar: false,
