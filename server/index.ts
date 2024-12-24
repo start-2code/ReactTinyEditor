@@ -37,10 +37,15 @@ app.use((req, res, next) => {
   next();
 });
 
-const startServer = async (retryCount = 0) => {
+(async () => {
   try {
-    const server = registerRoutes(app);
+    // Create HTTP server
+    const server = createServer(app);
 
+    // Register routes
+    registerRoutes(app);
+
+    // Error handling middleware
     app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
       const status = err.status || err.statusCode || 500;
       const message = err.message || "Internal Server Error";
@@ -48,37 +53,47 @@ const startServer = async (retryCount = 0) => {
       throw err;
     });
 
+    // Setup Vite in development
     if (app.get("env") === "development") {
       await setupVite(app, server);
     } else {
       serveStatic(app);
     }
 
-    const PORT = 5000;
+    // Try available ports
+    const ports = [5000, 5001, 5002, 5003];
+    let started = false;
 
-    return new Promise((resolve, reject) => {
-      server.listen(PORT, "0.0.0.0", () => {
-        log(`serving on port ${PORT}`);
-        resolve(server);
-      }).on('error', (error: any) => {
-        if (error.code === 'EADDRINUSE' && retryCount < 3) {
-          log(`Port ${PORT} is in use, waiting before retry...`);
-          setTimeout(() => {
-            server.close();
-            startServer(retryCount + 1).then(resolve).catch(reject);
-          }, 1000);
-        } else {
-          reject(error);
-        }
-      });
-    });
+    for (const port of ports) {
+      try {
+        await new Promise((resolve, reject) => {
+          server.listen(port, "0.0.0.0")
+            .once('listening', () => {
+              log(`Server started successfully on port ${port}`);
+              started = true;
+              resolve(true);
+            })
+            .once('error', (error: any) => {
+              if (error.code === 'EADDRINUSE') {
+                log(`Port ${port} is in use, trying next port...`);
+                resolve(false);
+              } else {
+                reject(error);
+              }
+            });
+        });
+
+        if (started) break;
+      } catch (error) {
+        log(`Error starting server on port ${port}: ${error}`);
+      }
+    }
+
+    if (!started) {
+      throw new Error('Failed to start server on any available port');
+    }
   } catch (error) {
-    log(`Failed to start server: ${error}`);
-    throw error;
+    log(`Fatal error starting server: ${error}`);
+    process.exit(1);
   }
-};
-
-startServer().catch((error) => {
-  log(`Fatal error starting server: ${error}`);
-  process.exit(1);
-});
+})();

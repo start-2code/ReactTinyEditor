@@ -2,19 +2,25 @@ import { useState, useRef, useEffect } from 'react';
 import { Editor as TinyMCEEditor } from '@tinymce/tinymce-react';
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Eye, Save, Edit2 } from 'lucide-react';
+import { Eye, Save, Edit2, CheckCircle } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from '@tanstack/react-query';
-import { Input } from "@/components/ui/input";
 
 export function Editor() {
   const [content, setContent] = useState('');
   const [isPreview, setIsPreview] = useState(false);
   const [isEditorReady, setIsEditorReady] = useState(false);
+  const [quizScore, setQuizScore] = useState<{ score: number, total: number } | null>(null);
+  const [currentQuizId, setCurrentQuizId] = useState<number | null>(null);
+  const [submittedAnswers, setSubmittedAnswers] = useState<{
+    value: string;
+    isCorrect: boolean;
+    correctAnswer: string;
+    elementId: string;
+  }[]>([]);
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
 
-  // Sync content with editor when it becomes ready
   useEffect(() => {
     if (isEditorReady && editorRef.current && !isPreview) {
       editorRef.current.setContent(content);
@@ -23,7 +29,7 @@ export function Editor() {
 
   const saveMutation = useMutation({
     mutationFn: async (content: string) => {
-      const response = await fetch('/api/content', {
+      const response = await fetch('/api/quizzes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -34,26 +40,109 @@ export function Editor() {
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(errorText || 'Failed to save content');
+        throw new Error(errorText || 'Failed to save quiz');
       }
 
       return response.json();
     },
     onSuccess: (data) => {
-      console.log('Saved content:', data.content);
+      setCurrentQuizId(data.quiz.id);
       toast({
         title: "Success",
-        description: "Content saved successfully",
+        description: "Quiz saved successfully",
       });
     },
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to save content",
+        description: error.message || "Failed to save quiz",
         variant: "destructive",
       });
     },
   });
+
+  const saveAttemptMutation = useMutation({
+    mutationFn: async ({ score, maxScore, answers }: { score: number; maxScore: number; answers: any[] }) => {
+      if (!currentQuizId) {
+        throw new Error('Please save the quiz first');
+      }
+
+      const response = await fetch('/api/quiz-attempts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          quizId: currentQuizId,
+          userId: 1,
+          score,
+          maxScore,
+          answers,
+        }),
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to save quiz attempt');
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Success",
+        description: "Quiz attempt saved successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmitQuiz = () => {
+    if (!currentQuizId) {
+      toast({
+        title: "Error",
+        description: "Please save the quiz first before submitting answers",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const previewContainer = document.querySelector('.preview-container');
+    if (!previewContainer) return;
+
+    const selects = previewContainer.querySelectorAll('select[data-correct-answer]');
+    let score = 0;
+    const total = selects.length;
+    const answers: { value: string; isCorrect: boolean; correctAnswer: string; elementId: string }[] = [];
+
+    selects.forEach((select, index) => {
+      const elementId = `quiz-select-${index}`;
+      select.setAttribute('id', elementId);
+
+      const correctAnswer = (select as HTMLSelectElement).getAttribute('data-correct-answer');
+      const selectedValue = (select as HTMLSelectElement).value;
+      const isCorrect = selectedValue === correctAnswer;
+
+      answers.push({
+        value: selectedValue,
+        isCorrect,
+        correctAnswer: correctAnswer || '',
+        elementId
+      });
+
+      if (isCorrect) score++;
+    });
+
+    setSubmittedAnswers(answers);
+    setQuizScore({ score, total });
+    saveAttemptMutation.mutate({ score, maxScore: total, answers });
+  };
 
   const handleSave = () => {
     if (!isEditorReady) {
@@ -67,9 +156,8 @@ export function Editor() {
 
     if (editorRef.current) {
       const currentContent = editorRef.current.getContent();
-      console.log('Content being saved:', content);
-      saveMutation.mutate(content);
-      setContent(content); // Update state with latest content
+      saveMutation.mutate(currentContent);
+      setContent(currentContent);
     }
   };
 
@@ -83,10 +171,14 @@ export function Editor() {
       return;
     }
 
+    console.log('Toggle Preview clicked');
+
     if (editorRef.current) {
       if (isPreview) {
-        // When switching back to editor mode
-        console.log('Switching to edit mode - Current content:', content);
+        // When switching back to editor mode, reset all states
+        setQuizScore(null);
+        setSubmittedAnswers([]);
+        setCurrentQuizId(null);
         editorRef.current.setContent(content);
       } else {
         // When switching to preview mode
@@ -97,40 +189,30 @@ export function Editor() {
     }
   };
 
-  // Function to transform content for preview mode
   const transformContent = (htmlContent: string) => {
-    // First, handle cloze tags
     let transformedContent = htmlContent.replace(
       /<cloze>(.*?)<\/cloze>/g, 
       (_match, text) => `<input type="text" class="border border-gray-300 rounded px-2 py-1 mx-1" placeholder="${text}" />`
     );
 
-    // Then, handle dropdown tags
+    let dropdownIndex = 0;
     transformedContent = transformedContent.replace(
       /<dropdown items="(.*?)"(?:\s+randomize="(\d*)")?\s*>(.*?)<\/dropdown>/g,
       (match, itemsStr, randomize, label) => {
         try {
-          // Replace HTML entities before parsing
           const decodedItemsStr = itemsStr
             .replace(/&quot;/g, '"')
             .replace(/&apos;/g, "'")
             .replace(/&amp;/g, '&');
 
-          console.log('Attempting to parse items:', decodedItemsStr);
           const items = JSON.parse(decodedItemsStr);
+          if (!Array.isArray(items)) return match;
 
-          if (!Array.isArray(items)) {
-            console.error('Items is not an array:', items);
-            return match;
-          }
-
-          // Add the label text as an option if it's not already included
           const allOptions = [...items];
           if (!allOptions.includes(label)) {
             allOptions.push(label);
           }
 
-          // Randomize options if requested
           if (randomize) {
             for (let i = allOptions.length - 1; i > 0; i--) {
               const j = Math.floor(Math.random() * (i + 1));
@@ -138,20 +220,50 @@ export function Editor() {
             }
           }
 
-          // Create options HTML
+          const elementId = `quiz-select-${dropdownIndex}`;
+          const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId);
+
+          let selectClass = 'border-2 border-gray-300 rounded px-2 py-1 mx-1 transition-colors duration-200 min-w-[200px]';
+          let feedbackMessage = '';
+          let feedbackClass = 'ml-2 text-sm';
+
+          if (submittedAnswer) {
+            if (submittedAnswer.value === '') {
+              selectClass += ' border-yellow-500';
+              feedbackMessage = 'Please select an answer';
+              feedbackClass += ' text-yellow-500';
+            } else if (submittedAnswer.isCorrect) {
+              selectClass += ' border-green-500';
+              feedbackMessage = 'Correct!';
+              feedbackClass += ' text-green-500';
+            } else {
+              selectClass += ' border-red-500';
+              feedbackMessage = `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
+              feedbackClass += ' text-red-500';
+            }
+          }
+
           const options = allOptions.map((item: string) => 
-            `<option value="${item}">${item}</option>`
+            `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
           ).join('');
 
-          // Create select element with empty default selection
-          return `<select class="border border-gray-300 rounded px-2 py-1 mx-1">
-            <option value="" disabled selected>Select an option...</option>
-            ${options}
-          </select>`;
+          dropdownIndex++;
+
+          return `<div class="my-2">
+            <select 
+              id="${elementId}"
+              data-correct-answer="${label}" 
+              class="${selectClass}"
+              ${submittedAnswer ? 'disabled' : ''}
+            >
+              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select an option...</option>
+              ${options}
+            </select>
+            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}
+          </div>`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
-          console.log('Original items string:', itemsStr);
-          return match; // Return original content if parsing fails
+          return match;
         }
       }
     );
@@ -186,10 +298,27 @@ export function Editor() {
         </div>
 
         {isPreview ? (
-          <div 
-            className="prose max-w-none"
-            dangerouslySetInnerHTML={{ __html: transformContent(content) }} 
-          />
+          <div className="space-y-4">
+            <div 
+              className="preview-container prose max-w-none"
+              dangerouslySetInnerHTML={{ __html: transformContent(content) }} 
+            />
+            <div className="flex justify-between items-center mt-4">
+              {quizScore && (
+                <div className="text-lg font-medium">
+                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score/quizScore.total) * 100)}%)
+                </div>
+              )}
+              <Button
+                onClick={handleSubmitQuiz}
+                className="flex items-center gap-2"
+                disabled={saveAttemptMutation.isPending || !currentQuizId || submittedAnswers.length > 0}
+              >
+                <CheckCircle className="w-4 h-4" />
+                Submit Answers
+              </Button>
+            </div>
+          </div>
         ) : (
           <TinyMCEEditor
             onInit={(evt, editor) => {
@@ -200,8 +329,8 @@ export function Editor() {
             init={{
               base_url: '/tinymce',
               height: 500,
-              plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample ",
-              toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table ",
+              plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
+              toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
               toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
               content_css: "/tinymce/css/tinymce.css",
               extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
@@ -209,18 +338,6 @@ export function Editor() {
               content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
               skin: "oxide",
               promotion: false,
-              codesample_languages: [
-                { text: 'HTML/XML', value: 'markup' },
-                { text: 'JavaScript', value: 'javascript' },
-                { text: 'CSS', value: 'css' },
-                { text: 'PHP', value: 'php' },
-                { text: 'Ruby', value: 'ruby' },
-                { text: 'Python', value: 'python' },
-                { text: 'Java', value: 'java' },
-                { text: 'C', value: 'c' },
-                { text: 'C#', value: 'csharp' },
-                { text: 'C++', value: 'cpp' }
-              ],
             }}
           />
         )}

@@ -1,9 +1,8 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
 
-export function registerRoutes(app: Express): Server {
+export function registerRoutes(app: Express): void {
   // Content saving endpoint
-  app.post('/api/content', async (req, res) => {
+  app.post('/api/quizzes', async (req, res) => {
     try {
       const { content } = req.body;
       // Allow empty content but not undefined
@@ -13,13 +12,42 @@ export function registerRoutes(app: Express): Server {
 
       // In a real app, you'd save this to a database
       // For now, we'll just return success
-      res.json({ message: 'Content saved successfully', content });
+      res.json({ 
+        message: 'Quiz saved successfully',
+        quiz: {
+          id: Date.now(), // Temporary ID for testing
+          content 
+        }
+      });
     } catch (error) {
       console.error('Error saving content:', error);
       res.status(500).json({ message: 'Failed to save content' });
     }
   });
 
-  const httpServer = createServer(app);
-  return httpServer;
+  app.post('/api/quiz-attempts', async (req, res) => {
+    try {
+      const { quizId, userId, score, maxScore, answers } = req.body;
+
+      if (!quizId || !userId || score === undefined || !maxScore || !answers) {
+        return res.status(400).json({ message: 'Missing required fields' });
+      }
+
+      // For now, just acknowledge the submission
+      res.json({ 
+        message: 'Quiz attempt saved successfully',
+        attempt: {
+          id: Date.now(),
+          quizId,
+          userId,
+          score,
+          maxScore,
+          answers
+        }
+      });
+    } catch (error) {
+      console.error('Error saving quiz attempt:', error);
+      res.status(500).json({ message: 'Failed to save quiz attempt' });
+    }
+  });
 }
