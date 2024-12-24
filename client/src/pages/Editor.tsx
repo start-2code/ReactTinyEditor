@@ -110,8 +110,19 @@ export function Editor() {
       /<dropdown items="(.*?)"(?:\s+randomize="(\d*)")?\s*>(.*?)<\/dropdown>/g,
       (match, itemsStr, randomize, label) => {
         try {
-          // Parse the items array from the string
-          const items = JSON.parse(itemsStr);
+          // Replace HTML entities before parsing
+          const decodedItemsStr = itemsStr
+            .replace(/&quot;/g, '"')
+            .replace(/&apos;/g, "'")
+            .replace(/&amp;/g, '&');
+
+          console.log('Attempting to parse items:', decodedItemsStr);
+          const items = JSON.parse(decodedItemsStr);
+
+          if (!Array.isArray(items)) {
+            console.error('Items is not an array:', items);
+            return match;
+          }
 
           // Create options HTML
           const options = items.map((item: string) => 
@@ -125,6 +136,7 @@ export function Editor() {
           </select>`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
+          console.log('Original items string:', itemsStr);
           return match; // Return original content if parsing fails
         }
       }
