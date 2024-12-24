@@ -73,6 +73,7 @@ export function Editor() {
   };
 
   const togglePreview = () => {
+    console.log('Preview called');
     if (!isEditorReady) {
       toast({
         title: "Error",
@@ -86,6 +87,7 @@ export function Editor() {
       if (isPreview) {
         // When switching back to editor, content is already in state
         // useEffect will handle setting the content
+        console.log('Edit mode selected - Current content:', content);
       } else {
         // When switching to preview, save the current content
         const currentContent = editorRef.current.getContent();
