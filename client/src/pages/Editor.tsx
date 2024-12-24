@@ -11,6 +11,7 @@ export function Editor() {
   const [isPreview, setIsPreview] = useState(false);
   const [isEditorReady, setIsEditorReady] = useState(false);
   const [quizScore, setQuizScore] = useState<{ score: number, total: number } | null>(null);
+  const [currentQuizId, setCurrentQuizId] = useState<number | null>(null);
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
 
@@ -39,6 +40,7 @@ export function Editor() {
       return response.json();
     },
     onSuccess: (data) => {
+      setCurrentQuizId(data.quiz.id);
       toast({
         title: "Success",
         description: "Quiz saved successfully",
@@ -55,14 +57,18 @@ export function Editor() {
 
   const saveAttemptMutation = useMutation({
     mutationFn: async ({ score, maxScore, answers }: { score: number; maxScore: number; answers: any[] }) => {
+      if (!currentQuizId) {
+        throw new Error('Please save the quiz first');
+      }
+
       const response = await fetch('/api/quiz-attempts', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          quizId: 1, // In a real app, this would be the actual quiz ID
-          userId: 1,  // In a real app, this would be the logged-in user's ID
+          quizId: currentQuizId,
+          userId: 1, // In a real app, this would be the logged-in user's ID
           score,
           maxScore,
           answers,
@@ -82,16 +88,25 @@ export function Editor() {
         description: "Quiz attempt saved successfully",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Error",
-        description: "Failed to save quiz attempt",
+        description: error.message,
         variant: "destructive",
       });
     },
   });
 
   const handleSubmitQuiz = () => {
+    if (!currentQuizId) {
+      toast({
+        title: "Error",
+        description: "Please save the quiz first before submitting answers",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const previewContainer = document.querySelector('.preview-container');
     if (!previewContainer) return;
 
@@ -124,8 +139,6 @@ export function Editor() {
     });
 
     setQuizScore({ score, total });
-
-    // Save the quiz attempt
     saveAttemptMutation.mutate({ score, maxScore: total, answers });
   };
 
@@ -141,9 +154,8 @@ export function Editor() {
 
     if (editorRef.current) {
       const currentContent = editorRef.current.getContent();
-      console.log('Content being saved:', content);
-      saveMutation.mutate(content);
-      setContent(content);
+      saveMutation.mutate(currentContent);
+      setContent(currentContent);
     }
   };
 
@@ -158,10 +170,8 @@ export function Editor() {
     }
 
     if (editorRef.current) {
-      if (isPreview) {
-        editorRef.current.setContent(content);
-      } else {
-        const currentContent = editorRef.current.getContent();
+      const currentContent = editorRef.current.getContent();
+      if (!isPreview) {
         setContent(currentContent);
       }
       setIsPreview(!isPreview);
@@ -263,7 +273,7 @@ export function Editor() {
               <Button
                 onClick={handleSubmitQuiz}
                 className="flex items-center gap-2"
-                disabled={saveAttemptMutation.isPending}
+                disabled={saveAttemptMutation.isPending || !currentQuizId}
               >
                 <CheckCircle className="w-4 h-4" />
                 Submit Answers

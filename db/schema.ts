@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, json, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, json } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { relations } from "drizzle-orm";
 
@@ -26,14 +26,13 @@ export const quizAttempts = pgTable("quiz_attempts", {
 });
 
 export const quizAnswers = pgTable("quiz_answers", {
-  attemptId: integer("attempt_id").references(() => quizAttempts.id),
-  questionIndex: integer("question_index"),
+  id: serial("id").primaryKey(),
+  attemptId: integer("attempt_id").references(() => quizAttempts.id).notNull(),
+  questionIndex: integer("question_index").notNull(),
   answer: text("answer").notNull(),
   isCorrect: boolean("is_correct").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
-}, (table) => ({
-  pk: primaryKey(table.attemptId, table.questionIndex)
-}));
+});
 
 // Relations
 export const quizzesRelations = relations(quizzes, ({ one, many }) => ({
