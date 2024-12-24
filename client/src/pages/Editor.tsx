@@ -108,6 +108,7 @@ export function Editor() {
               content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
               skin: "oxide",
               content_css: "default",
+              promotion: false,
               codesample_languages: [
                 { text: 'HTML/XML', value: 'markup' },
                 { text: 'JavaScript', value: 'javascript' },
