@@ -123,6 +123,7 @@ export function Editor() {
       answers.push({
         value: selectedValue,
         isCorrect,
+        correctAnswer,
       });
 
       // Remove all existing state classes first
