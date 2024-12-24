@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Editor as TinyMCEEditor } from '@tinymce/tinymce-react';
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { useMutation } from '@tanstack/react-query';
 export function Editor() {
   const [content, setContent] = useState('');
   const [isPreview, setIsPreview] = useState(false);
+  const [isEditorReady, setIsEditorReady] = useState(false);
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
 
@@ -20,10 +21,12 @@ export function Editor() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ content }),
+        credentials: 'include',
       });
 
       if (!response.ok) {
-        throw new Error('Failed to save content');
+        const errorText = await response.text();
+        throw new Error(errorText || 'Failed to save content');
       }
 
       return response.json();
@@ -34,26 +37,44 @@ export function Editor() {
         description: "Content saved successfully",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Error",
-        description: "Failed to save content",
+        description: error.message || "Failed to save content",
         variant: "destructive",
       });
     },
   });
 
   const handleSave = () => {
+    if (!isEditorReady) {
+      toast({
+        title: "Error",
+        description: "Editor is not ready yet",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (editorRef.current) {
-      const content = editorRef.current.getContent();
-      saveMutation.mutate(content);
+      const currentContent = editorRef.current.getContent();
+      saveMutation.mutate(currentContent);
     }
   };
 
   const togglePreview = () => {
+    if (!isEditorReady) {
+      toast({
+        title: "Error",
+        description: "Editor is not ready yet",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (editorRef.current) {
-      const content = editorRef.current.getContent();
-      setContent(content);
+      const currentContent = editorRef.current.getContent();
+      setContent(currentContent);
       setIsPreview(!isPreview);
     }
   };
@@ -68,6 +89,7 @@ export function Editor() {
               variant="outline"
               onClick={togglePreview}
               className="flex items-center gap-2"
+              disabled={!isEditorReady || saveMutation.isPending}
             >
               {isPreview ? <Edit2 className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               {isPreview ? 'Edit' : 'Preview'}
@@ -75,7 +97,7 @@ export function Editor() {
             <Button
               onClick={handleSave}
               className="flex items-center gap-2"
-              disabled={saveMutation.isPending}
+              disabled={!isEditorReady || saveMutation.isPending}
             >
               <Save className="w-4 h-4" />
               Save
@@ -90,9 +112,12 @@ export function Editor() {
           />
         ) : (
           <TinyMCEEditor
-            onInit={(evt, editor) => editorRef.current = editor}
+            onInit={(evt, editor) => {
+              editorRef.current = editor;
+              setIsEditorReady(true);
+            }}
             init={{
-              base_url: '/tinymce', // Point to local TinyMCE installation
+              base_url: '/tinymce',
               height: 500,
               menubar: true,
               plugins: [

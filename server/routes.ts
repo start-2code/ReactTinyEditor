@@ -6,14 +6,16 @@ export function registerRoutes(app: Express): Server {
   app.post('/api/content', async (req, res) => {
     try {
       const { content } = req.body;
-      if (!content) {
-        return res.status(400).json({ message: 'Content is required' });
+      // Allow empty content but not undefined
+      if (content === undefined) {
+        return res.status(400).json({ message: 'Content field is required in the request body' });
       }
-      
+
       // In a real app, you'd save this to a database
       // For now, we'll just return success
-      res.json({ message: 'Content saved successfully' });
+      res.json({ message: 'Content saved successfully', content });
     } catch (error) {
+      console.error('Error saving content:', error);
       res.status(500).json({ message: 'Failed to save content' });
     }
   });
