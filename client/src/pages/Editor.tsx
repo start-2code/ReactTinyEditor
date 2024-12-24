@@ -124,14 +124,28 @@ export function Editor() {
             return match;
           }
 
+          // Add the label text as an option if it's not already included
+          const allOptions = [...items];
+          if (!allOptions.includes(label)) {
+            allOptions.push(label);
+          }
+
+          // Randomize options if requested
+          if (randomize) {
+            for (let i = allOptions.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [allOptions[i], allOptions[j]] = [allOptions[j], allOptions[i]];
+            }
+          }
+
           // Create options HTML
-          const options = items.map((item: string) => 
+          const options = allOptions.map((item: string) => 
             `<option value="${item}">${item}</option>`
           ).join('');
 
-          // Create select element
+          // Create select element with empty default selection
           return `<select class="border border-gray-300 rounded px-2 py-1 mx-1">
-            <option value="" disabled selected>${label}</option>
+            <option value="" disabled selected>Select an option...</option>
             ${options}
           </select>`;
         } catch (error) {
