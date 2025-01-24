@@ -2,9 +2,10 @@ import { useState, useRef, useEffect } from 'react';
 import { Editor as TinyMCEEditor } from '@tinymce/tinymce-react';
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Eye, Save, Edit2, CheckCircle } from 'lucide-react';
+import { Eye, Save, Edit2, CheckCircle, Loader2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useLocation } from 'wouter';
 
 export function Editor() {
   const [content, setContent] = useState('');
@@ -20,6 +21,24 @@ export function Editor() {
   }[]>([]);
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
+  const [location] = useLocation();
+
+  // Extract quiz ID from URL if present
+  const quizIdFromUrl = location.startsWith('/quiz/') ? parseInt(location.split('/')[2]) : null;
+
+  // Query to load quiz content if ID is present
+  const { data: quizData, isLoading: isLoadingQuiz } = useQuery({
+    queryKey: ['/api/quizzes/' + quizIdFromUrl],
+    enabled: !!quizIdFromUrl,
+  });
+
+  // Set content when quiz data is loaded
+  useEffect(() => {
+    if (quizData?.quiz) {
+      setContent(quizData.quiz.content);
+      setCurrentQuizId(quizData.quiz.id);
+    }
+  }, [quizData]);
 
   useEffect(() => {
     if (isEditorReady && editorRef.current && !isPreview) {
@@ -29,7 +48,6 @@ export function Editor() {
 
   const saveMutation = useMutation({
     mutationFn: async (content: string) => {
-      console.log(content);
       const response = await fetch('/api/quizzes', {
         method: 'POST',
         headers: {
@@ -75,7 +93,7 @@ export function Editor() {
         },
         body: JSON.stringify({
           quizId: currentQuizId,
-          userId: 1,
+          userId: 1, // TODO: Replace with actual user ID
           score,
           maxScore,
           answers,
@@ -172,17 +190,12 @@ export function Editor() {
       return;
     }
 
-    console.log('Toggle Preview clicked');
-
     if (editorRef.current) {
       if (isPreview) {
-        // When switching back to editor mode, reset all states
         setQuizScore(null);
         setSubmittedAnswers([]);
-        setCurrentQuizId(null);
         editorRef.current.setContent(content);
       } else {
-        // When switching to preview mode
         const currentContent = editorRef.current.getContent();
         setContent(currentContent);
       }
@@ -272,6 +285,14 @@ export function Editor() {
     return transformedContent;
   };
 
+  if (isLoadingQuiz) {
+    return (
+      <div className="container mx-auto p-4 max-w-5xl flex items-center justify-center min-h-[500px]">
+        <Loader2 className="w-8 h-8 animate-spin text-gray-500" />
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto p-4 max-w-5xl">
       <Card className="p-6">
@@ -292,7 +313,11 @@ export function Editor() {
               className="flex items-center gap-2"
               disabled={!isEditorReady || saveMutation.isPending}
             >
-              <Save className="w-4 h-4" />
+              {saveMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
               Save
             </Button>
           </div>
@@ -315,7 +340,11 @@ export function Editor() {
                 className="flex items-center gap-2"
                 disabled={saveAttemptMutation.isPending || !currentQuizId || submittedAnswers.length > 0}
               >
-                <CheckCircle className="w-4 h-4" />
+                {saveAttemptMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <CheckCircle className="w-4 h-4" />
+                )}
                 Submit Answers
               </Button>
             </div>

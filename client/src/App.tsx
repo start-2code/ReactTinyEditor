@@ -7,6 +7,7 @@ function App() {
   return (
     <Switch>
       <Route path="/" component={Editor} />
+      <Route path="/quiz/:id" component={Editor} />
       <Route component={NotFound} />
     </Switch>
   );
