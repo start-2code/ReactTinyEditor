@@ -7,6 +7,16 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import type { SelectQuiz } from "@db/schema";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 interface QuizResponse {
   quiz: SelectQuiz;
@@ -18,6 +28,8 @@ export function Editor() {
   const [isEditorReady, setIsEditorReady] = useState(false);
   const [quizScore, setQuizScore] = useState<{ score: number, total: number } | null>(null);
   const [currentQuizId, setCurrentQuizId] = useState<number | null>(null);
+  const [isSaveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [quizTitle, setQuizTitle] = useState('');
   const [submittedAnswers, setSubmittedAnswers] = useState<{
     value: string;
     isCorrect: boolean;
@@ -41,6 +53,7 @@ export function Editor() {
   useEffect(() => {
     if (quizData?.quiz) {
       setContent(quizData.quiz.content);
+      setQuizTitle(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
     }
   }, [quizData]);
@@ -52,13 +65,13 @@ export function Editor() {
   }, [isEditorReady, content, isPreview]);
 
   const saveMutation = useMutation({
-    mutationFn: async (content: string) => {
+    mutationFn: async ({ content, title }: { content: string, title: string }) => {
       const response = await fetch('/api/quizzes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({ content, title }),
         credentials: 'include',
       });
 
@@ -75,6 +88,7 @@ export function Editor() {
         title: "Success",
         description: "Quiz saved successfully",
       });
+      setSaveDialogOpen(false);
       setLocation("/");
     },
     onError: (error: Error) => {
@@ -85,6 +99,35 @@ export function Editor() {
       });
     },
   });
+
+  const handleSave = () => {
+    if (!isEditorReady) {
+      toast({
+        title: "Error",
+        description: "Editor is not ready yet",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (editorRef.current) {
+      const currentContent = editorRef.current.getContent();
+      setContent(currentContent);
+      setSaveDialogOpen(true);
+    }
+  };
+
+  const handleSaveConfirm = () => {
+    if (!quizTitle.trim()) {
+      toast({
+        title: "Error",
+        description: "Please enter a title for the quiz",
+        variant: "destructive",
+      });
+      return;
+    }
+    saveMutation.mutate({ content, title: quizTitle });
+  };
 
   const saveAttemptMutation = useMutation({
     mutationFn: async ({ score, maxScore, answers }: { score: number; maxScore: number; answers: any[] }) => {
@@ -169,23 +212,6 @@ export function Editor() {
     saveAttemptMutation.mutate({ score, maxScore: total, answers });
   };
 
-  const handleSave = () => {
-    if (!isEditorReady) {
-      toast({
-        title: "Error",
-        description: "Editor is not ready yet",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (editorRef.current) {
-      const currentContent = editorRef.current.getContent();
-      saveMutation.mutate(currentContent);
-      setContent(currentContent);
-    }
-  };
-
   const togglePreview = () => {
     if (!isEditorReady) {
       toast({
@@ -247,7 +273,7 @@ export function Editor() {
           let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
 
           // Width adjustment based on content
-          selectClass += submittedAnswer?.value 
+          selectClass += submittedAnswer?.value
             ? ' w-fit' // Let the width fit the content naturally
             : ' min-w-[160px] max-w-[200px]'; // Reasonable constraints for empty state
 
@@ -277,9 +303,9 @@ export function Editor() {
           dropdownIndex++;
 
           return `
-            <select 
+            <select
               id="${elementId}"
-              data-correct-answer="${label}" 
+              data-correct-answer="${label}"
               class="${selectClass}"
               ${submittedAnswer ? 'disabled' : ''}
             >
@@ -334,6 +360,43 @@ export function Editor() {
             </Button>
           </div>
         </div>
+
+        {/* Save Dialog */}
+        <Dialog open={isSaveDialogOpen} onOpenChange={setSaveDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Save Quiz</DialogTitle>
+              <DialogDescription>
+                Enter a title for your quiz before saving.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="quiz-title" className="text-right">
+                  Title
+                </Label>
+                <Input
+                  id="quiz-title"
+                  value={quizTitle}
+                  onChange={(e) => setQuizTitle(e.target.value)}
+                  className="col-span-3"
+                  placeholder="Enter quiz title..."
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleSaveConfirm} disabled={saveMutation.isPending}>
+                {saveMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                ) : null}
+                Save Quiz
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {isPreview ? (
           <div className="space-y-4">
