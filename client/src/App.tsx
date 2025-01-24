@@ -2,11 +2,13 @@ import { Switch, Route } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle } from "lucide-react";
 import { Editor } from "@/pages/Editor";
+import { QuizList } from "@/pages/QuizList";
 
 function App() {
   return (
     <Switch>
-      <Route path="/" component={Editor} />
+      <Route path="/" component={QuizList} />
+      <Route path="/editor" component={Editor} />
       <Route path="/quiz/:id" component={Editor} />
       <Route component={NotFound} />
     </Switch>
@@ -24,7 +26,7 @@ function NotFound() {
           </div>
 
           <p className="mt-4 text-sm text-gray-600">
-            Did you forget to add the page to the router?
+            The page you're looking for doesn't exist.
           </p>
         </CardContent>
       </Card>

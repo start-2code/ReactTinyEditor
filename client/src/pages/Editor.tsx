@@ -6,6 +6,11 @@ import { Eye, Save, Edit2, CheckCircle, Loader2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
+import type { SelectQuiz } from "@db/schema";
+
+interface QuizResponse {
+  quiz: SelectQuiz;
+}
 
 export function Editor() {
   const [content, setContent] = useState('');
@@ -21,13 +26,13 @@ export function Editor() {
   }[]>([]);
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
 
   // Extract quiz ID from URL if present
   const quizIdFromUrl = location.startsWith('/quiz/') ? parseInt(location.split('/')[2]) : null;
 
   // Query to load quiz content if ID is present
-  const { data: quizData, isLoading: isLoadingQuiz } = useQuery({
+  const { data: quizData, isLoading: isLoadingQuiz } = useQuery<QuizResponse>({
     queryKey: ['/api/quizzes/' + quizIdFromUrl],
     enabled: !!quizIdFromUrl,
   });
@@ -70,6 +75,7 @@ export function Editor() {
         title: "Success",
         description: "Quiz saved successfully",
       });
+      setLocation("/");
     },
     onError: (error: Error) => {
       toast({
