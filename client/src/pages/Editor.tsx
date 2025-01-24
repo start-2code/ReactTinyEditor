@@ -38,7 +38,7 @@ export function Editor() {
   }[]>([]);
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
-  const [location, setLocation] = useLocation();
+  const [location] = useLocation();
 
   // Extract quiz ID from URL if present
   const quizIdFromUrl = location.startsWith('/quiz/') ? parseInt(location.split('/')[2]) : null;
@@ -49,14 +49,19 @@ export function Editor() {
     enabled: !!quizIdFromUrl,
   });
 
-  // Set content when quiz data is loaded
+  // Set content when quiz data is loaded or clear it for new quiz
   useEffect(() => {
     if (quizData?.quiz) {
       setContent(quizData.quiz.content);
       setQuizTitle(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
+    } else if (!quizIdFromUrl) {
+      // Clear content for new quiz
+      setContent('');
+      setQuizTitle('');
+      setCurrentQuizId(null);
     }
-  }, [quizData]);
+  }, [quizData, quizIdFromUrl]);
 
   useEffect(() => {
     if (isEditorReady && editorRef.current && !isPreview) {
@@ -335,7 +340,9 @@ export function Editor() {
     <div className="container mx-auto p-4 max-w-5xl">
       <Card className="p-6">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Rich Text Editor</h1>
+          <h1 className="text-2xl font-bold">
+            {quizIdFromUrl ? 'Edit Quiz' : 'Create New Quiz'}
+          </h1>
           <div className="flex gap-2">
             <Button
               variant="outline"

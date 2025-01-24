@@ -38,6 +38,23 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Delete quiz
+  app.delete('/api/quizzes/:id', async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+
+      if (isNaN(id)) {
+        return res.status(400).json({ message: 'Invalid quiz ID' });
+      }
+
+      await db.delete(quizzes).where(eq(quizzes.id, id));
+      res.json({ message: 'Quiz deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting quiz:', error);
+      res.status(500).json({ message: 'Failed to delete quiz' });
+    }
+  });
+
   // Get quiz by ID
   app.get('/api/quizzes/:id', async (req, res) => {
     try {

@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, FileEdit, Loader2 } from "lucide-react";
+import { Plus, FileEdit, Loader2, Trash2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 interface Quiz {
   id: number;
@@ -15,8 +16,41 @@ interface Quiz {
 
 export function QuizList() {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
   const { data, isLoading, error } = useQuery<{ quizzes: Quiz[] }>({
     queryKey: ['/api/quizzes'],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const response = await fetch(`/api/quizzes/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || 'Failed to delete quiz');
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/quizzes'] });
+      toast({
+        title: "Success",
+        description: "Quiz deleted successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete quiz",
+        variant: "destructive",
+      });
+    },
   });
 
   if (isLoading) {
@@ -42,7 +76,7 @@ export function QuizList() {
     <div className="container mx-auto p-4 max-w-5xl">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">My Quizzes</h1>
-        <Button onClick={() => setLocation("/")} className="flex items-center gap-2">
+        <Button onClick={() => setLocation("/editor")} className="flex items-center gap-2">
           <Plus className="w-4 h-4" />
           Create New Quiz
         </Button>
@@ -65,14 +99,29 @@ export function QuizList() {
                   {quiz.visibility}
                 </span>
               </div>
-              <Button 
-                variant="outline"
-                onClick={() => setLocation(`/quiz/${quiz.id}`)}
-                className="flex items-center gap-2"
-              >
-                <FileEdit className="w-4 h-4" />
-                Edit
-              </Button>
+              <div className="flex gap-2">
+                <Button 
+                  variant="outline"
+                  onClick={() => setLocation(`/quiz/${quiz.id}`)}
+                  className="flex items-center gap-2"
+                >
+                  <FileEdit className="w-4 h-4" />
+                  Edit
+                </Button>
+                <Button 
+                  variant="destructive"
+                  onClick={() => deleteMutation.mutate(quiz.id)}
+                  disabled={deleteMutation.isPending}
+                  className="flex items-center gap-2"
+                >
+                  {deleteMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-4 h-4" />
+                  )}
+                  Delete
+                </Button>
+              </div>
             </div>
           </Card>
         ))}
@@ -81,7 +130,7 @@ export function QuizList() {
           <Card className="p-6 text-center">
             <h2 className="text-lg font-semibold text-gray-700 mb-2">No Quizzes Yet</h2>
             <p className="text-gray-500 mb-4">Create your first quiz to get started</p>
-            <Button onClick={() => setLocation("/")} className="flex items-center gap-2 mx-auto">
+            <Button onClick={() => setLocation("/editor")} className="flex items-center gap-2 mx-auto">
               <Plus className="w-4 h-4" />
               Create New Quiz
             </Button>
