@@ -4,7 +4,25 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Eye, Save, Edit2, CheckCircle } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useLocation } from 'wouter';
+import type { SelectQuiz } from '@db/schema';
+
+interface QuizResponse {
+  quiz: SelectQuiz;
+}
+
+interface QuizAttemptResponse {
+  attempt: {
+    id: number;
+    quizId: number;
+    userId: number;
+    score: number;
+    maxScore: number;
+    answers: string;
+  };
+  message: string;
+}
 
 export function Editor() {
   const [content, setContent] = useState('');
@@ -20,12 +38,27 @@ export function Editor() {
   }[]>([]);
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
+  const [location] = useLocation();
 
+  // Extract quiz ID from URL if present
+  const quizId = new URLSearchParams(location.split('?')[1]).get('id');
+
+  // Query to load quiz if ID is present
+  const { data: quizData } = useQuery<QuizResponse>({
+    queryKey: ['/api/quizzes/' + quizId],
+    enabled: !!quizId,
+    staleTime: Infinity,
+  });
+
+  // Effect to handle quiz data changes
   useEffect(() => {
-    if (isEditorReady && editorRef.current && !isPreview) {
-      editorRef.current.setContent(content);
+    if (isEditorReady && quizData?.quiz && editorRef.current && !isPreview) {
+      const quizContent = quizData.quiz.content;
+      setContent(quizContent);
+      setCurrentQuizId(quizData.quiz.id);
+      editorRef.current.setContent(quizContent);
     }
-  }, [isEditorReady, content, isPreview]);
+  }, [isEditorReady, quizData, isPreview]);
 
   const saveMutation = useMutation({
     mutationFn: async (content: string) => {
@@ -43,7 +76,7 @@ export function Editor() {
         throw new Error(errorText || 'Failed to save quiz');
       }
 
-      return response.json();
+      return response.json() as Promise<QuizResponse>;
     },
     onSuccess: (data) => {
       setCurrentQuizId(data.quiz.id);
@@ -74,7 +107,7 @@ export function Editor() {
         },
         body: JSON.stringify({
           quizId: currentQuizId,
-          userId: 1,
+          userId: 1, // TODO: Replace with actual user ID
           score,
           maxScore,
           answers,
@@ -86,7 +119,7 @@ export function Editor() {
         throw new Error('Failed to save quiz attempt');
       }
 
-      return response.json();
+      return response.json() as Promise<QuizAttemptResponse>;
     },
     onSuccess: () => {
       toast({
@@ -329,11 +362,13 @@ export function Editor() {
             init={{
               base_url: '/tinymce',
               height: 500,
-              plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
-              toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
-              toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
+              plugins: [
+                'link', 'lists', 'image', 'media', 'table', 'code', 
+                'fullscreen', 'searchreplace', 'accordion', 'pagebreak'
+              ],
+              toolbar1: "undo redo | bold italic underline | alignleft aligncenter alignright | bullist numlist | link image media | table",
+              toolbar2: "fullscreen code searchreplace accordion pagebreak",
               content_css: "/tinymce/css/tinymce.css",
-              extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
               menubar: false,
               content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
               skin: "oxide",
