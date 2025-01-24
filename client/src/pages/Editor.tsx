@@ -243,17 +243,13 @@ export function Editor() {
           const elementId = `quiz-select-${dropdownIndex}`;
           const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId);
 
-          // Base classes without width
-          let selectClass = 'border-2 border-gray-300 rounded px-2 py-1 mx-1 transition-colors duration-200 inline-block';
+          // Base classes for consistent styling
+          let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
 
-          // Add width classes based on selection state and content
-          if (submittedAnswer?.value) {
-            // When an answer is selected, use min-width to ensure it doesn't get too small
-            selectClass += ' w-auto min-w-[100px]';
-          } else {
-            // When no answer is selected, use a fixed width
-            selectClass += ' w-40';
-          }
+          // Width adjustment based on content
+          selectClass += submittedAnswer?.value 
+            ? ' w-fit' // Let the width fit the content naturally
+            : ' min-w-[160px] max-w-[200px]'; // Reasonable constraints for empty state
 
           let feedbackMessage = '';
           let feedbackClass = 'ml-2 text-sm inline-block';
