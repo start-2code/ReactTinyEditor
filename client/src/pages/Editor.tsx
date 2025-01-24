@@ -243,7 +243,12 @@ export function Editor() {
           const elementId = `quiz-select-${dropdownIndex}`;
           const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId);
 
-          let selectClass = 'border-2 border-gray-300 rounded px-2 py-1 mx-1 transition-colors duration-200 min-w-[200px] inline-block';
+          // Base classes without width
+          let selectClass = 'border-2 border-gray-300 rounded px-2 py-1 mx-1 transition-colors duration-200 inline-block';
+
+          // Add width classes based on selection state
+          selectClass += submittedAnswer?.value ? ' w-auto' : ' w-40';
+
           let feedbackMessage = '';
           let feedbackClass = 'ml-2 text-sm inline-block';
 
@@ -276,7 +281,7 @@ export function Editor() {
               class="${selectClass}"
               ${submittedAnswer ? 'disabled' : ''}
             >
-              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select an option...</option>
+              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
               ${options}
             </select>
             ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
