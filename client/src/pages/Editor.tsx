@@ -29,6 +29,7 @@ export function Editor() {
 
   const saveMutation = useMutation({
     mutationFn: async (content: string) => {
+      console.log(content);
       const response = await fetch('/api/quizzes', {
         method: 'POST',
         headers: {
