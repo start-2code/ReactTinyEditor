@@ -2,11 +2,12 @@ import { useState, useRef, useEffect } from 'react';
 import { Editor as TinyMCEEditor } from '@tinymce/tinymce-react';
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Eye, Save, Edit2, CheckCircle, Loader2 } from 'lucide-react';
+import { Eye, Save, Edit2, CheckCircle, Loader2, Wand2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import type { SelectQuiz } from "@db/schema";
+import OpenAI from 'openai';
 import {
   Dialog,
   DialogContent,
@@ -17,6 +18,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+// Initialize OpenAI client
+// the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY || import.meta.env.VITE_OPENAI_API_KEY,
+  dangerouslyAllowBrowser: true
+});
 
 interface QuizResponse {
   quiz: SelectQuiz;
@@ -29,7 +38,10 @@ export function Editor() {
   const [quizScore, setQuizScore] = useState<{ score: number, total: number } | null>(null);
   const [currentQuizId, setCurrentQuizId] = useState<number | null>(null);
   const [isSaveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [isGenerateDialogOpen, setGenerateDialogOpen] = useState(false);
   const [quizTitle, setQuizTitle] = useState('');
+  const [quizSubject, setQuizSubject] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
   const [submittedAnswers, setSubmittedAnswers] = useState<{
     value: string;
     isCorrect: boolean;
@@ -38,15 +50,12 @@ export function Editor() {
   }[]>([]);
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
-  const [location] = useLocation();
-
-  // Extract quiz ID from URL if present
-  const quizIdFromUrl = location.startsWith('/quiz/') ? parseInt(location.split('/')[2]) : null;
+  const [, setLocation] = useLocation();
 
   // Query to load quiz content if ID is present
   const { data: quizData, isLoading: isLoadingQuiz } = useQuery<QuizResponse>({
-    queryKey: ['/api/quizzes/' + quizIdFromUrl],
-    enabled: !!quizIdFromUrl,
+    queryKey: ['/api/quizzes/' + currentQuizId],
+    enabled: !!currentQuizId,
   });
 
   // Set content when quiz data is loaded or clear it for new quiz
@@ -55,19 +64,67 @@ export function Editor() {
       setContent(quizData.quiz.content);
       setQuizTitle(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
-    } else if (!quizIdFromUrl) {
+    } else if (!currentQuizId) {
       // Clear content for new quiz
       setContent('');
       setQuizTitle('');
       setCurrentQuizId(null);
     }
-  }, [quizData, quizIdFromUrl]);
+  }, [quizData, currentQuizId]);
 
   useEffect(() => {
     if (isEditorReady && editorRef.current && !isPreview) {
       editorRef.current.setContent(content);
     }
   }, [isEditorReady, content, isPreview]);
+
+  const generateQuizContent = async () => {
+    if (!quizSubject) {
+      toast({
+        title: "Error",
+        description: "Please enter a subject for the quiz",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const prompt = `Create an educational quiz about "${quizSubject}". The quiz should have 4-5 sentences, each with one word that needs to be completed by the student. For each missing word:
+      1. Provide 3 plausible but incorrect alternatives
+      2. Format the output in HTML with <dropdown> tags
+      3. Place the correct answer inside the <dropdown> tag
+      4. Place the incorrect alternatives in the items attribute as a JSON array
+      5. Add randomize="1" attribute to randomize options
+
+      Example format:
+      <p>The capital of France is <dropdown items="[&quot;London&quot;,&quot;Berlin&quot;,&quot;Madrid&quot;]" randomize="1">Paris</dropdown>.</p>`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: prompt }],
+      });
+
+      const generatedContent = response.choices[0].message.content;
+      if (generatedContent && editorRef.current) {
+        editorRef.current.setContent(generatedContent);
+        setContent(generatedContent);
+        setGenerateDialogOpen(false);
+        toast({
+          title: "Success",
+          description: "Quiz content generated successfully",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to generate quiz content: " + (error as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   const saveMutation = useMutation({
     mutationFn: async ({ content, title }: { content: string, title: string }) => {
@@ -132,6 +189,29 @@ export function Editor() {
       return;
     }
     saveMutation.mutate({ content, title: quizTitle });
+  };
+
+  const togglePreview = () => {
+    if (!isEditorReady) {
+      toast({
+        title: "Error",
+        description: "Editor is not ready yet",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (editorRef.current) {
+      if (isPreview) {
+        setQuizScore(null);
+        setSubmittedAnswers([]);
+        editorRef.current.setContent(content);
+      } else {
+        const currentContent = editorRef.current.getContent();
+        setContent(currentContent);
+      }
+      setIsPreview(!isPreview);
+    }
   };
 
   const saveAttemptMutation = useMutation({
@@ -217,28 +297,6 @@ export function Editor() {
     saveAttemptMutation.mutate({ score, maxScore: total, answers });
   };
 
-  const togglePreview = () => {
-    if (!isEditorReady) {
-      toast({
-        title: "Error",
-        description: "Editor is not ready yet",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (editorRef.current) {
-      if (isPreview) {
-        setQuizScore(null);
-        setSubmittedAnswers([]);
-        editorRef.current.setContent(content);
-      } else {
-        const currentContent = editorRef.current.getContent();
-        setContent(currentContent);
-      }
-      setIsPreview(!isPreview);
-    }
-  };
 
   const transformContent = (htmlContent: string) => {
     let transformedContent = htmlContent.replace(
@@ -341,9 +399,22 @@ export function Editor() {
       <Card className="p-6">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold">
-            {quizIdFromUrl ? 'Edit Quiz' : 'Create New Quiz'}
+            {currentQuizId ? 'Edit Quiz' : 'Create New Quiz'}
           </h1>
           <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setGenerateDialogOpen(true)}
+              className="flex items-center gap-2"
+              disabled={!isEditorReady || isGenerating}
+            >
+              {isGenerating ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Wand2 className="w-4 h-4" />
+              )}
+              Generate
+            </Button>
             <Button
               variant="outline"
               onClick={togglePreview}
@@ -367,6 +438,44 @@ export function Editor() {
             </Button>
           </div>
         </div>
+
+        {/* Generate Dialog */}
+        <Dialog open={isGenerateDialogOpen} onOpenChange={setGenerateDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Generate Quiz Content</DialogTitle>
+              <DialogDescription>
+                Enter a subject to automatically generate quiz content using AI
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="quiz-subject" className="text-right">
+                  Subject
+                </Label>
+                <Textarea
+                  id="quiz-subject"
+                  value={quizSubject}
+                  onChange={(e) => setQuizSubject(e.target.value)}
+                  className="col-span-3"
+                  placeholder="Enter the quiz subject or topic..."
+                  rows={3}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setGenerateDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={generateQuizContent} disabled={isGenerating}>
+                {isGenerating ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                ) : null}
+                Generate Content
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Save Dialog */}
         <Dialog open={isSaveDialogOpen} onOpenChange={setSaveDialogOpen}>
