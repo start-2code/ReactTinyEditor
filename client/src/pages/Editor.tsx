@@ -211,7 +211,7 @@ export function Editor() {
 
   const transformContent = (htmlContent: string) => {
     let transformedContent = htmlContent.replace(
-      /<cloze>(.*?)<\/cloze>/g, 
+      /<cloze>(.*?)<\/cloze>/g,
       (_match, text) => `<input type="text" class="border border-gray-300 rounded px-2 py-1 mx-1" placeholder="${text}" />`
     );
 
@@ -243,9 +243,9 @@ export function Editor() {
           const elementId = `quiz-select-${dropdownIndex}`;
           const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId);
 
-          let selectClass = 'border-2 border-gray-300 rounded px-2 py-1 mx-1 transition-colors duration-200 min-w-[200px]';
+          let selectClass = 'border-2 border-gray-300 rounded px-2 py-1 mx-1 transition-colors duration-200 min-w-[200px] inline-block';
           let feedbackMessage = '';
-          let feedbackClass = 'ml-2 text-sm';
+          let feedbackClass = 'ml-2 text-sm inline-block';
 
           if (submittedAnswer) {
             if (submittedAnswer.value === '') {
@@ -263,13 +263,13 @@ export function Editor() {
             }
           }
 
-          const options = allOptions.map((item: string) => 
+          const options = allOptions.map((item: string) =>
             `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
           ).join('');
 
           dropdownIndex++;
 
-          return `<div class="my-2">
+          return `
             <select 
               id="${elementId}"
               data-correct-answer="${label}" 
@@ -279,8 +279,7 @@ export function Editor() {
               <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select an option...</option>
               ${options}
             </select>
-            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}
-          </div>`;
+            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
           return match;
@@ -331,14 +330,14 @@ export function Editor() {
 
         {isPreview ? (
           <div className="space-y-4">
-            <div 
+            <div
               className="preview-container prose max-w-none"
-              dangerouslySetInnerHTML={{ __html: transformContent(content) }} 
+              dangerouslySetInnerHTML={{ __html: transformContent(content) }}
             />
             <div className="flex justify-between items-center mt-4">
               {quizScore && (
                 <div className="text-lg font-medium">
-                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score/quizScore.total) * 100)}%)
+                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score / quizScore.total) * 100)}%)
                 </div>
               )}
               <Button

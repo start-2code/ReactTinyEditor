@@ -60,38 +60,20 @@ app.use((req, res, next) => {
       serveStatic(app);
     }
 
-    // Try available ports
-    const ports = [5000, 5001, 5002, 5003];
-    let started = false;
+    // Always serve on port 5000
+    const PORT = 5000;
 
-    for (const port of ports) {
-      try {
-        await new Promise((resolve, reject) => {
-          server.listen(port, "0.0.0.0")
-            .once('listening', () => {
-              log(`Server started successfully on port ${port}`);
-              started = true;
-              resolve(true);
-            })
-            .once('error', (error: any) => {
-              if (error.code === 'EADDRINUSE') {
-                log(`Port ${port} is in use, trying next port...`);
-                resolve(false);
-              } else {
-                reject(error);
-              }
-            });
-        });
-
-        if (started) break;
-      } catch (error) {
-        log(`Error starting server on port ${port}: ${error}`);
+    server.listen(PORT, "0.0.0.0", () => {
+      log(`Server started successfully on port ${PORT}`);
+    }).on('error', (error: any) => {
+      if (error.code === 'EADDRINUSE') {
+        log(`Fatal error: Port ${PORT} is already in use. Please ensure no other instances are running.`);
+        process.exit(1);
+      } else {
+        log(`Fatal error starting server: ${error}`);
+        process.exit(1);
       }
-    }
-
-    if (!started) {
-      throw new Error('Failed to start server on any available port');
-    }
+    });
   } catch (error) {
     log(`Fatal error starting server: ${error}`);
     process.exit(1);
