@@ -246,8 +246,14 @@ export function Editor() {
           // Base classes without width
           let selectClass = 'border-2 border-gray-300 rounded px-2 py-1 mx-1 transition-colors duration-200 inline-block';
 
-          // Add width classes based on selection state
-          selectClass += submittedAnswer?.value ? ' w-auto' : ' w-40';
+          // Add width classes based on selection state and content
+          if (submittedAnswer?.value) {
+            // When an answer is selected, use min-width to ensure it doesn't get too small
+            selectClass += ' w-auto min-w-[100px]';
+          } else {
+            // When no answer is selected, use a fixed width
+            selectClass += ' w-40';
+          }
 
           let feedbackMessage = '';
           let feedbackClass = 'ml-2 text-sm inline-block';
