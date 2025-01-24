@@ -8,6 +8,25 @@ export const getEnvVar = (key: string): string => {
   return value;
 };
 
+// Define process for runtime error plugin
+declare global {
+  interface Window {
+    process: {
+      env: {
+        NODE_ENV: string;
+      };
+    };
+  }
+}
+
+if (typeof window !== 'undefined' && !window.process) {
+  window.process = {
+    env: {
+      NODE_ENV: import.meta.env.MODE,
+    },
+  };
+}
+
 // Export commonly used environment variables
 export const ENV = {
   API_URL: import.meta.env.VITE_API_URL || '',
