@@ -19,7 +19,7 @@ export const users = pgTable("users", {
 // Quizzes table with sharing settings
 export const quizzes = pgTable("quizzes", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id).notNull(),
+  userId: integer("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
   title: text("title").notNull(),
   content: text("content").notNull(),
   visibility: visibilityEnum("visibility").default("private").notNull(),
@@ -31,7 +31,7 @@ export const quizzes = pgTable("quizzes", {
 // Pages table to group sections
 export const pages = pgTable("pages", {
   id: serial("id").primaryKey(),
-  quizId: integer("quiz_id").references(() => quizzes.id).notNull(),
+  quizId: integer("quiz_id").references(() => quizzes.id, { onDelete: 'cascade' }).notNull(),
   title: text("title").notNull(),
   orderIndex: integer("order_index").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -41,7 +41,7 @@ export const pages = pgTable("pages", {
 // Sections table to store quiz sections
 export const sections = pgTable("sections", {
   id: serial("id").primaryKey(),
-  pageId: integer("page_id").references(() => pages.id).notNull(),
+  pageId: integer("page_id").references(() => pages.id, { onDelete: 'cascade' }).notNull(),
   title: text("title").notNull(),
   content: text("content").notNull(),
   orderIndex: integer("order_index").notNull(),
@@ -52,8 +52,8 @@ export const sections = pgTable("sections", {
 // Quiz attempts tracking with section scores
 export const quizAttempts = pgTable("quiz_attempts", {
   id: serial("id").primaryKey(),
-  quizId: integer("quiz_id").references(() => quizzes.id).notNull(),
-  userId: integer("user_id").references(() => users.id).notNull(),
+  quizId: integer("quiz_id").references(() => quizzes.id, { onDelete: 'cascade' }).notNull(),
+  userId: integer("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
   score: integer("score").notNull(),
   maxScore: integer("max_score").notNull(),
   pageScores: text("page_scores").notNull(), // JSON string of page scores
@@ -103,7 +103,7 @@ export const quizAttemptRelations = relations(quizAttempts, ({ one }) => ({
   }),
 }));
 
-// Schemas for validation
+// Schemas for validation 
 export const insertUserSchema = createInsertSchema(users);
 export const selectUserSchema = createSelectSchema(users);
 export const insertQuizSchema = createInsertSchema(quizzes);

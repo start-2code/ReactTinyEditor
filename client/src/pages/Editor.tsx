@@ -182,11 +182,21 @@ export function Editor() {
     },
   });
 
+  // Update page creation handling
   const handleAddPage = () => {
+    if (!quizTitle.trim()) {
+      toast({
+        title: "Error",
+        description: "Please enter a quiz title first",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (!currentQuizId) {
       // Save the quiz first if it's new
       saveMutation.mutate(
-        { content: '', title: quizTitle || 'Untitled Quiz' },
+        { content: '', title: quizTitle },
         {
           onSuccess: (data) => {
             setCurrentQuizId(data.quiz.id);
