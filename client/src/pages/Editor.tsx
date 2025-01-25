@@ -77,12 +77,19 @@ export function Editor() {
       setQuizTitle(quizData.quiz.title || '');
       setQuizTitleInput(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
-      // Set the first page as current if available
-      if (quizData.quiz.pages && quizData.quiz.pages.length > 0) {
+
+      // Update current page if it exists in the new data
+      if (currentPage) {
+        const updatedPage = quizData.quiz.pages.find(p => p.id === currentPage.id);
+        if (updatedPage) {
+          setCurrentPage(updatedPage);
+        }
+      } else if (quizData.quiz.pages && quizData.quiz.pages.length > 0) {
+        // Set the first page as current if no page is selected
         setCurrentPage(quizData.quiz.pages[0]);
       }
     }
-  }, [quizData]);
+  }, [quizData, currentPage]);
 
   useEffect(() => {
     if (isEditorReady && editorRef.current && !isPreview && currentSection) {
@@ -150,16 +157,27 @@ export function Editor() {
       return response.json();
     },
     onSuccess: (data) => {
-      // Invalidate and refetch both queries
-      queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
-      queryClient.invalidateQueries({ queryKey: ['/api/quizzes'] });
+      // Ensure we have the quiz ID
+      if (!currentQuizId) return;
 
-      // Update the current page with the newly created one
+      // Invalidate both the quiz list and the specific quiz queries
+      queryClient.invalidateQueries({ queryKey: ['/api/quizzes'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
+
+      // Update local state with the new page
       setCurrentPage(data.page);
       setPageDialogOpen(false);
 
-      // Force a refetch of the quiz data
-      queryClient.refetchQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
+      // Force an immediate refetch to get the latest data
+      queryClient.refetchQueries({ 
+        queryKey: [`/api/quizzes/${currentQuizId}`],
+        exact: true 
+      }).then(() => {
+        // After refetch, ensure we're using the latest data
+        if (data.page) {
+          setCurrentPage(data.page);
+        }
+      });
 
       toast({
         title: "Success",
