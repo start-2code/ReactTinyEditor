@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { db } from "@db";
 import { quizzes, pages, sections } from "@db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, asc } from "drizzle-orm";
 
 export function registerRoutes(app: Express): Server {
   // Save quiz content
@@ -47,7 +47,21 @@ export function registerRoutes(app: Express): Server {
         return res.status(400).json({ message: 'Invalid quiz ID' });
       }
 
+      // First delete all sections associated with this quiz's pages
+      const quizPages = await db.query.pages.findMany({
+        where: eq(pages.quizId, id)
+      });
+
+      for (const page of quizPages) {
+        await db.delete(sections).where(eq(sections.pageId, page.id));
+      }
+
+      // Then delete all pages
+      await db.delete(pages).where(eq(pages.quizId, id));
+
+      // Finally delete the quiz
       await db.delete(quizzes).where(eq(quizzes.id, id));
+
       res.json({ message: 'Quiz deleted successfully' });
     } catch (error) {
       console.error('Error deleting quiz:', error);
@@ -68,8 +82,11 @@ export function registerRoutes(app: Express): Server {
         where: eq(quizzes.id, id),
         with: {
           pages: {
+            orderBy: (pages, { asc }) => [asc(pages.orderIndex)],
             with: {
-              sections: true
+              sections: {
+                orderBy: (sections, { asc }) => [asc(sections.orderIndex)]
+              }
             }
           }
         }
@@ -125,7 +142,15 @@ export function registerRoutes(app: Express): Server {
         })
         .returning();
 
-      res.json({ page });
+      // Fetch the complete page data with sections
+      const pageWithSections = await db.query.pages.findFirst({
+        where: eq(pages.id, page.id),
+        with: {
+          sections: true
+        }
+      });
+
+      res.json({ page: pageWithSections });
     } catch (error) {
       console.error('Error creating page:', error);
       res.status(500).json({ message: 'Failed to create page' });

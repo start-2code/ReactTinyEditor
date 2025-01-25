@@ -150,12 +150,17 @@ export function Editor() {
       return response.json();
     },
     onSuccess: (data) => {
-      // Invalidate the specific quiz query
+      // Invalidate and refetch both queries
       queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
-      // Also refresh the quiz list
       queryClient.invalidateQueries({ queryKey: ['/api/quizzes'] });
+
+      // Update the current page with the newly created one
       setCurrentPage(data.page);
       setPageDialogOpen(false);
+
+      // Force a refetch of the quiz data
+      queryClient.refetchQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
+
       toast({
         title: "Success",
         description: "Page created successfully",
