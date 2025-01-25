@@ -2,12 +2,11 @@ import { useState, useRef, useEffect } from 'react';
 import { Editor as TinyMCEEditor } from '@tinymce/tinymce-react';
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Eye, Save, Edit2, CheckCircle, Loader2, Wand2, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Eye, Save, Edit2, CheckCircle, Loader2, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import type { SelectQuiz } from "@db/schema";
-import OpenAI from 'openai';
 import {
   Dialog,
   DialogContent,
@@ -18,7 +17,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { useParams } from "wouter";
 
 interface Page {
@@ -50,7 +48,6 @@ export function Editor() {
   const [isEditorReady, setIsEditorReady] = useState(false);
   const [quizScore, setQuizScore] = useState<{ score: number, total: number, pageScores: Record<number, number>, sectionScores: Record<number, number> } | null>(null);
   const [currentQuizId, setCurrentQuizId] = useState<number | null>(null);
-  const [isSaveDialogOpen, setSaveDialogOpen] = useState(false);
   const [isPageDialogOpen, setPageDialogOpen] = useState(false);
   const [isSectionDialogOpen, setSectionDialogOpen] = useState(false);
   const [pageTitle, setPageTitle] = useState('');
@@ -70,6 +67,7 @@ export function Editor() {
   // Query to load quiz content if ID is present
   const { data: quizData, isLoading: isLoadingQuiz } = useQuery<QuizResponse>({
     queryKey: [`/api/quizzes/${id}`],
+    enabled: !!id,
   });
 
   useEffect(() => {
@@ -96,47 +94,40 @@ export function Editor() {
   }, [isEditorReady, currentSection, isPreview]);
 
   const saveMutation = useMutation({
-    mutationFn: async ({ content, title, pageId, sectionId }: { content: string; title: string; pageId?: number; sectionId?: number }) => {
-      let endpoint = '/api/quizzes';
-      let method = 'POST';
-      let body: any = { title, content };
+    mutationFn: async ({ content, title }: { content: string; title: string }) => {
+      if (!currentQuizId) {
+        // Save new quiz
+        const response = await fetch('/api/quizzes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: '', title }),
+          credentials: 'include',
+        });
 
-      if (currentQuizId) {
-        if (sectionId) {
-          endpoint = `/api/sections/${sectionId}`;
-          method = 'PUT';
-        } else if (pageId) {
-          endpoint = '/api/pages';
-          method = 'POST';
-          body = { title, quizId: currentQuizId };
-        }
+        if (!response.ok) throw new Error(await response.text());
+        return response.json();
+      } else if (currentSection) {
+        // Update section content
+        const response = await fetch(`/api/sections/${currentSection.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content, title: currentSection.title }),
+          credentials: 'include',
+        });
+
+        if (!response.ok) throw new Error(await response.text());
+        return response.json();
       }
-
-      const response = await fetch(endpoint, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        credentials: 'include',
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(errorText || 'Failed to save');
-      }
-
-      return response.json();
     },
     onSuccess: (data) => {
+      if (!currentQuizId) {
+        setCurrentQuizId(data.quiz.id);
+      }
       queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
       toast({
         title: "Success",
         description: "Saved successfully",
       });
-      setSaveDialogOpen(false);
-      setPageDialogOpen(false);
-      setSectionDialogOpen(false);
     },
     onError: (error: Error) => {
       toast({
@@ -147,14 +138,91 @@ export function Editor() {
     },
   });
 
+  const pageCreateMutation = useMutation({
+    mutationFn: async (title: string) => {
+      if (!currentQuizId) throw new Error('No quiz selected');
+
+      const response = await fetch('/api/pages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, quizId: currentQuizId }),
+        credentials: 'include',
+      });
+
+      if (!response.ok) throw new Error(await response.text());
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
+      setCurrentPage(data.page);
+      setPageDialogOpen(false);
+      toast({
+        title: "Success",
+        description: "Page created successfully",
+      });
+    },
+  });
+
+  const sectionCreateMutation = useMutation({
+    mutationFn: async (title: string) => {
+      if (!currentPage) throw new Error('No page selected');
+
+      const response = await fetch('/api/sections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, pageId: currentPage.id }),
+        credentials: 'include',
+      });
+
+      if (!response.ok) throw new Error(await response.text());
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
+      setCurrentSection(data.section);
+      setSectionDialogOpen(false);
+      toast({
+        title: "Success",
+        description: "Section created successfully",
+      });
+    },
+  });
+
   const handleAddPage = () => {
-    setPageTitle('');
-    setPageDialogOpen(true);
+    if (!currentQuizId) {
+      // Save the quiz first if it's new
+      saveMutation.mutate({ content: '', title: quizTitle || 'Untitled Quiz' });
+    } else {
+      setPageTitle('');
+      setPageDialogOpen(true);
+    }
   };
 
   const handleAddSection = () => {
+    if (!currentPage) {
+      toast({
+        title: "Error",
+        description: "Please select a page first",
+        variant: "destructive",
+      });
+      return;
+    }
     setSectionTitle('');
     setSectionDialogOpen(true);
+  };
+
+  const handleSaveQuiz = () => {
+    if (!isEditorReady || !currentSection) {
+      toast({
+        title: "Error",
+        description: "Please select a section to save",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const content = editorRef.current.getContent();
+    saveMutation.mutate({ content, title: currentSection.title });
   };
 
   const handleSavePage = () => {
@@ -166,44 +234,19 @@ export function Editor() {
       });
       return;
     }
-    saveMutation.mutate({ title: pageTitle, content: '' });
+    pageCreateMutation.mutate(pageTitle);
   };
 
   const handleSaveSection = () => {
-    if (!sectionTitle.trim() || !currentPage) {
+    if (!sectionTitle.trim()) {
       toast({
         title: "Error",
-        description: "Please enter a title for the section and ensure a page is selected",
+        description: "Please enter a title for the section",
         variant: "destructive",
       });
       return;
     }
-    saveMutation.mutate({
-      title: sectionTitle,
-      content: '',
-      pageId: currentPage.id,
-    });
-  };
-
-  const handleSaveQuiz = () => {
-    if (!isEditorReady) {
-      toast({
-        title: "Error",
-        description: "Editor is not ready yet",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (editorRef.current && currentSection) {
-      const currentContent = editorRef.current.getContent();
-      saveMutation.mutate({
-        content: currentContent,
-        title: quizTitle,
-        pageId: currentPage?.id,
-        sectionId: currentSection.id,
-      });
-    }
+    sectionCreateMutation.mutate(sectionTitle);
   };
 
   const navigateSection = (direction: 'prev' | 'next') => {
@@ -219,11 +262,17 @@ export function Editor() {
     }
   };
 
+  const handlePreviewToggle = () => {
+    setIsPreview(!isPreview);
+    setQuizScore(null);
+    setSubmittedAnswers([]);
+  };
+
   const handleSubmitQuiz = () => {
     if (!currentQuizId || !currentPage) {
       toast({
         title: "Error",
-        description: "Please save the quiz and page first before submitting answers",
+        description: "Please save the quiz first",
         variant: "destructive",
       });
       return;
@@ -251,7 +300,7 @@ export function Editor() {
         value: selectedValue,
         isCorrect,
         correctAnswer: correctAnswer || '',
-        elementId
+        elementId,
       });
 
       if (isCorrect) {
@@ -265,38 +314,6 @@ export function Editor() {
 
     setSubmittedAnswers(answers);
     setQuizScore({ score, total, pageScores, sectionScores });
-
-    // Save the attempt
-    fetch('/api/quiz-attempts', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        quizId: currentQuizId,
-        userId: 1, // TODO: Replace with actual user ID
-        score,
-        maxScore: total,
-        pageScores: JSON.stringify(pageScores),
-        sectionScores: JSON.stringify(sectionScores),
-        answers: JSON.stringify(answers),
-      }),
-      credentials: 'include',
-    }).then(response => {
-      if (!response.ok) {
-        throw new Error('Failed to save quiz attempt');
-      }
-      toast({
-        title: "Success",
-        description: "Quiz attempt saved successfully",
-      });
-    }).catch(error => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    });
   };
 
   if (isLoadingQuiz) {
@@ -333,24 +350,26 @@ export function Editor() {
                 Add Section
               </Button>
             )}
-            <Button
-              onClick={handleSaveQuiz}
-              className="flex items-center gap-2"
-              disabled={!isEditorReady || saveMutation.isPending || !currentSection}
-            >
-              {saveMutation.isPending ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4" />
-              )}
-              Save
-            </Button>
+            {currentSection && (
+              <Button
+                onClick={handleSaveQuiz}
+                className="flex items-center gap-2"
+                disabled={!isEditorReady || saveMutation.isPending}
+              >
+                {saveMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4" />
+                )}
+                Save
+              </Button>
+            )}
           </div>
         </div>
 
         {/* Page navigation */}
         {quizData?.quiz.pages && quizData.quiz.pages.length > 0 && (
-          <div className="mb-4 flex gap-2">
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
             {quizData.quiz.pages.map((page) => (
               <Button
                 key={page.id}
@@ -365,7 +384,7 @@ export function Editor() {
 
         {/* Section navigation */}
         {currentPage?.sections && currentPage.sections.length > 0 && (
-          <div className="mb-4 flex gap-2">
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
             {currentPage.sections.map((section) => (
               <Button
                 key={section.id}
@@ -405,8 +424,8 @@ export function Editor() {
               <Button variant="outline" onClick={() => setPageDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleSavePage} disabled={saveMutation.isPending}>
-                {saveMutation.isPending ? (
+              <Button onClick={handleSavePage} disabled={pageCreateMutation.isPending}>
+                {pageCreateMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin mr-2" />
                 ) : null}
                 Add Page
@@ -442,8 +461,8 @@ export function Editor() {
               <Button variant="outline" onClick={() => setSectionDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleSaveSection} disabled={saveMutation.isPending}>
-                {saveMutation.isPending ? (
+              <Button onClick={handleSaveSection} disabled={sectionCreateMutation.isPending}>
+                {sectionCreateMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin mr-2" />
                 ) : null}
                 Add Section
@@ -452,6 +471,7 @@ export function Editor() {
           </DialogContent>
         </Dialog>
 
+        {/* Content Area */}
         {isPreview ? (
           <div className="space-y-4">
             <div className="flex items-center justify-between mb-4">
@@ -460,7 +480,7 @@ export function Editor() {
                 onClick={() => navigateSection('prev')}
                 disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection!) <= 0}
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-4 h-4 mr-2" />
                 Previous Section
               </Button>
               <div className="text-center">
@@ -481,7 +501,7 @@ export function Editor() {
                 disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection!) >= currentPage.sections.length - 1}
               >
                 Next Section
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-4 h-4 ml-2" />
               </Button>
             </div>
             <div
@@ -490,7 +510,7 @@ export function Editor() {
             />
             <div className="flex justify-between items-center mt-4">
               <Button
-                onClick={() => setIsPreview(false)}
+                onClick={handlePreviewToggle}
                 variant="outline"
                 className="flex items-center gap-2"
               >
@@ -500,7 +520,7 @@ export function Editor() {
               <Button
                 onClick={handleSubmitQuiz}
                 className="flex items-center gap-2"
-                disabled={!currentQuizId || submittedAnswers.length > 0}
+                disabled={submittedAnswers.length > 0}
               >
                 <CheckCircle className="w-4 h-4" />
                 Submit Answers
@@ -533,7 +553,7 @@ export function Editor() {
                 />
                 <div className="flex justify-end mt-4">
                   <Button
-                    onClick={() => setIsPreview(true)}
+                    onClick={handlePreviewToggle}
                     variant="outline"
                     className="flex items-center gap-2"
                   >
