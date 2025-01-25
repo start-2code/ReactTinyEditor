@@ -53,18 +53,12 @@ export function Editor() {
   const [pageTitle, setPageTitle] = useState('');
   const [sectionTitle, setSectionTitle] = useState('');
   const [quizTitle, setQuizTitle] = useState('');
-  const [submittedAnswers, setSubmittedAnswers] = useState<{
-    value: string;
-    isCorrect: boolean;
-    correctAnswer: string;
-    elementId: string;
-  }[]>([]);
+  const [isQuizTitleEditing, setIsQuizTitleEditing] = useState(false);
+  const [quizTitleInput, setQuizTitleInput] = useState('');
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const { id } = useParams();
-  const [isQuizTitleEditing, setIsQuizTitleEditing] = useState(false);
-  const [quizTitleInput, setQuizTitleInput] = useState('');
 
   // Query to load quiz content if ID is present
   const { data: quizData, isLoading: isLoadingQuiz } = useQuery<QuizResponse>({
@@ -72,6 +66,7 @@ export function Editor() {
     enabled: !!id,
   });
 
+  // Update quiz data when it changes
   useEffect(() => {
     if (quizData?.quiz) {
       setQuizTitle(quizData.quiz.title || '');
@@ -89,13 +84,52 @@ export function Editor() {
         setCurrentPage(quizData.quiz.pages[0]);
       }
     }
-  }, [quizData, currentPage]);
+  }, [quizData]);
 
-  useEffect(() => {
-    if (isEditorReady && editorRef.current && !isPreview && currentSection) {
-      editorRef.current.setContent(currentSection.content);
-    }
-  }, [isEditorReady, currentSection, isPreview]);
+  // Page creation mutation
+  const pageCreateMutation = useMutation({
+    mutationFn: async (title: string) => {
+      if (!currentQuizId) throw new Error('No quiz selected');
+
+      const response = await fetch('/api/pages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, quizId: currentQuizId }),
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || 'Failed to create page');
+      }
+
+      return response.json();
+    },
+    onSuccess: (data) => {
+      // Update both quiz list and specific quiz data
+      queryClient.setQueryData([`/api/quizzes/${currentQuizId}`], { quiz: data.quiz });
+      queryClient.invalidateQueries({ queryKey: ['/api/quizzes'] });
+
+      // Set the current page to the newly created one
+      const newPage = data.quiz.pages.find(p => p.id === data.page.id);
+      if (newPage) {
+        setCurrentPage(newPage);
+      }
+
+      setPageDialogOpen(false);
+      toast({
+        title: "Success",
+        description: "Page created successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create page",
+        variant: "destructive",
+      });
+    },
+  });
 
   const saveMutation = useMutation({
     mutationFn: async ({ content, title }: { content: string; title: string }) => {
@@ -137,42 +171,6 @@ export function Editor() {
       toast({
         title: "Error",
         description: error.message || "Failed to save",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const pageCreateMutation = useMutation({
-    mutationFn: async (title: string) => {
-      if (!currentQuizId) throw new Error('No quiz selected');
-
-      const response = await fetch('/api/pages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, quizId: currentQuizId }),
-        credentials: 'include',
-      });
-
-      if (!response.ok) throw new Error(await response.text());
-      return response.json();
-    },
-    onSuccess: (data) => {
-      // Update the cache with the new quiz data
-      queryClient.setQueryData([`/api/quizzes/${currentQuizId}`], { quiz: data.quiz });
-
-      // Set the current page to the newly created one
-      setCurrentPage(data.page);
-      setPageDialogOpen(false);
-
-      toast({
-        title: "Success",
-        description: "Page created successfully",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to create page",
         variant: "destructive",
       });
     },
@@ -463,6 +461,14 @@ export function Editor() {
     setSubmittedAnswers(answers);
     setQuizScore({ score, total, pageScores, sectionScores });
   };
+
+  const [submittedAnswers, setSubmittedAnswers] = useState<{
+    value: string;
+    isCorrect: boolean;
+    correctAnswer: string;
+    elementId: string;
+  }[]>([]);
+
 
   if (isLoadingQuiz) {
     return (
