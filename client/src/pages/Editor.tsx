@@ -658,15 +658,88 @@ export function Editor() {
                   init={{
                     base_url: '/tinymce',
                     height: 500,
-                    plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
-                    toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
-                    toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
-                    content_css: "/tinymce/css/tinymce.css",
-                    extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
-                    menubar: false,
-                    content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
-                    skin: "oxide",
-                    promotion: false,
+                    plugins: [
+                      'link', 'lists', 'image', 'media', 'table', 'code', 'fullscreen',
+                      'searchreplace', 'accordion', 'pagebreak', 'codesample',
+                      'quiz', 'dropdown', 'wordlist', 'makegap', 'ai'
+                    ].join(' '),
+                    toolbar1: 'undo redo | styles | bold italic underline | alignleft aligncenter alignright | bullist numlist | link image',
+                    toolbar2: 'quiz dropdown wordlist makegap ai | fullscreen code',
+                    extended_valid_elements: 'quiz[*],dropdown[*],wordlist[*],gap[*]',
+                    content_css: [
+                      '/tinymce/css/quiz.css',
+                      '/tinymce/css/content.css'
+                    ],
+                    setup: (editor) => {
+                      // Add custom buttons for quiz elements
+                      editor.ui.registry.addButton('quiz', {
+                        text: 'Add Quiz',
+                        onAction: () => {
+                          editor.insertContent(`
+                            <div class="quiz-question">
+                              <p>Question: </p>
+                              <select class="quiz-select" data-correct-answer="option1">
+                                <option value="">Select answer...</option>
+                                <option value="option1">Option 1</option>
+                                <option value="option2">Option 2</option>
+                                <option value="option3">Option 3</option>
+                              </select>
+                            </div>
+                          `);
+                        }
+                      });
+
+                      editor.ui.registry.addButton('dropdown', {
+                        text: 'Add Dropdown',
+                        onAction: () => {
+                          editor.insertContent(`
+                            <select class="quiz-dropdown">
+                              <option value="">Choose...</option>
+                              <option value="1">Choice 1</option>
+                              <option value="2">Choice 2</option>
+                            </select>
+                          `);
+                        }
+                      });
+
+                      editor.ui.registry.addButton('ai', {
+                        text: 'Generate with AI',
+                        onAction: async () => {
+                          try {
+                            const response = await fetch('/api/generate-content', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                prompt: 'Generate a quiz question about this topic',
+                                content: editor.getContent()
+                              })
+                            });
+
+                            if (!response.ok) throw new Error('Failed to generate content');
+
+                            const { content } = await response.json();
+                            editor.insertContent(content);
+                          } catch (error) {
+                            toast({
+                              title: "Error",
+                              description: "Failed to generate content. Please try again.",
+                              variant: "destructive",
+                            });
+                          }
+                        }
+                      });
+                    },
+                    content_style: `
+                      .quiz-question { margin: 1em 0; padding: 1em; border: 1px solid #ddd; border-radius: 4px; }
+                      .quiz-select, .quiz-dropdown { 
+                        display: block; 
+                        width: 100%; 
+                        padding: 0.5em; 
+                        margin-top: 0.5em; 
+                        border: 1px solid #ddd; 
+                        border-radius: 4px; 
+                      }
+                    `
                   }}
                 />
               )}

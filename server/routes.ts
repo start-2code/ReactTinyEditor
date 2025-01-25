@@ -265,5 +265,35 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // AI content generation endpoint
+  app.post('/api/generate-content', async (req, res) => {
+    try {
+      const { prompt, content } = req.body;
+
+      if (!prompt || !content) {
+        return res.status(400).json({ message: 'Prompt and content are required' });
+      }
+
+      // For now, return a sample response
+      // TODO: Integrate with OpenAI once API key is configured
+      res.json({
+        content: `
+          <div class="quiz-question">
+            <p>Question: What is the main concept discussed in the content?</p>
+            <select class="quiz-select" data-correct-answer="option1">
+              <option value="">Select answer...</option>
+              <option value="option1">First concept</option>
+              <option value="option2">Second concept</option>
+              <option value="option3">Third concept</option>
+            </select>
+          </div>
+        `
+      });
+    } catch (error) {
+      console.error('Error generating content:', error);
+      res.status(500).json({ message: 'Failed to generate content' });
+    }
+  });
+
   return createServer(app);
 }
