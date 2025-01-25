@@ -106,11 +106,9 @@ export function Editor() {
           endpoint = `/api/sections/${sectionId}`;
           method = 'PUT';
         } else if (pageId) {
-          endpoint = `/api/pages/${pageId}`;
-          method = 'PUT';
-        } else {
-          endpoint = `/api/quizzes/${currentQuizId}`;
-          method = 'PUT';
+          endpoint = '/api/pages';
+          method = 'POST';
+          body = { title, quizId: currentQuizId };
         }
       }
 
