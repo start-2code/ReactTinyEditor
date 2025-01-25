@@ -157,27 +157,12 @@ export function Editor() {
       return response.json();
     },
     onSuccess: (data) => {
-      // Ensure we have the quiz ID
-      if (!currentQuizId) return;
+      // Update the cache with the new quiz data
+      queryClient.setQueryData([`/api/quizzes/${currentQuizId}`], { quiz: data.quiz });
 
-      // Invalidate both the quiz list and the specific quiz queries
-      queryClient.invalidateQueries({ queryKey: ['/api/quizzes'] });
-      queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
-
-      // Update local state with the new page
+      // Set the current page to the newly created one
       setCurrentPage(data.page);
       setPageDialogOpen(false);
-
-      // Force an immediate refetch to get the latest data
-      queryClient.refetchQueries({ 
-        queryKey: [`/api/quizzes/${currentQuizId}`],
-        exact: true 
-      }).then(() => {
-        // After refetch, ensure we're using the latest data
-        if (data.page) {
-          setCurrentPage(data.page);
-        }
-      });
 
       toast({
         title: "Success",

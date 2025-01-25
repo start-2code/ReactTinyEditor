@@ -142,15 +142,35 @@ export function registerRoutes(app: Express): Server {
         })
         .returning();
 
-      // Fetch the complete page data with sections
-      const pageWithSections = await db.query.pages.findFirst({
-        where: eq(pages.id, page.id),
+      // After creating the page, fetch the entire updated quiz
+      const updatedQuiz = await db.query.quizzes.findFirst({
+        where: eq(quizzes.id, quizId),
         with: {
-          sections: true
+          pages: {
+            orderBy: (pages, { asc }) => [asc(pages.orderIndex)],
+            with: {
+              sections: {
+                orderBy: (sections, { asc }) => [asc(sections.orderIndex)]
+              }
+            }
+          }
         }
       });
 
-      res.json({ page: pageWithSections });
+      if (!updatedQuiz) {
+        throw new Error('Failed to fetch updated quiz data');
+      }
+
+      // Find the newly created page in the updated quiz data
+      const newPage = updatedQuiz.pages.find(p => p.id === page.id);
+      if (!newPage) {
+        throw new Error('Failed to locate newly created page');
+      }
+
+      res.json({
+        page: newPage,
+        quiz: updatedQuiz
+      });
     } catch (error) {
       console.error('Error creating page:', error);
       res.status(500).json({ message: 'Failed to create page' });
