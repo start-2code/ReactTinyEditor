@@ -63,6 +63,8 @@ export function Editor() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const { id } = useParams();
+  const [isQuizTitleEditing, setIsQuizTitleEditing] = useState(false);
+  const [quizTitleInput, setQuizTitleInput] = useState('');
 
   // Query to load quiz content if ID is present
   const { data: quizData, isLoading: isLoadingQuiz } = useQuery<QuizResponse>({
@@ -73,6 +75,7 @@ export function Editor() {
   useEffect(() => {
     if (quizData?.quiz) {
       setQuizTitle(quizData.quiz.title || '');
+      setQuizTitleInput(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
       // Set the first page as current if available
       if (quizData.quiz.pages && quizData.quiz.pages.length > 0) {
@@ -182,6 +185,35 @@ export function Editor() {
     },
   });
 
+  // Save quiz title
+  const handleSaveQuizTitle = () => {
+    if (!quizTitleInput.trim()) {
+      toast({
+        title: "Error",
+        description: "Quiz title cannot be empty",
+        variant: "destructive",
+      });
+      return;
+    }
+    setQuizTitle(quizTitleInput);
+    setIsQuizTitleEditing(false);
+
+    if (!currentQuizId) {
+      saveMutation.mutate(
+        { content: '', title: quizTitleInput },
+        {
+          onSuccess: (data) => {
+            setCurrentQuizId(data.quiz.id);
+            toast({
+              title: "Success",
+              description: "Quiz created successfully",
+            });
+          }
+        }
+      );
+    }
+  };
+
   // Update page creation handling
   const handleAddPage = () => {
     if (!quizTitle.trim()) {
@@ -190,6 +222,7 @@ export function Editor() {
         description: "Please enter a quiz title first",
         variant: "destructive",
       });
+      setIsQuizTitleEditing(true);
       return;
     }
 
@@ -416,9 +449,49 @@ export function Editor() {
     <div className="container mx-auto p-4 max-w-5xl">
       <Card className="p-6">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold">
-            {currentQuizId ? quizTitle : 'Create New Quiz'}
-          </h1>
+          {isQuizTitleEditing ? (
+            <div className="flex gap-2 items-center flex-1 mr-4">
+              <Input
+                value={quizTitleInput}
+                onChange={(e) => setQuizTitleInput(e.target.value)}
+                placeholder="Enter quiz title..."
+                className="text-2xl font-bold"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleSaveQuizTitle();
+                  } else if (e.key === 'Escape') {
+                    setIsQuizTitleEditing(false);
+                    setQuizTitleInput(quizTitle);
+                  }
+                }}
+              />
+              <Button
+                onClick={handleSaveQuizTitle}
+                variant="outline"
+                size="sm"
+              >
+                Save
+              </Button>
+              <Button
+                onClick={() => {
+                  setIsQuizTitleEditing(false);
+                  setQuizTitleInput(quizTitle);
+                }}
+                variant="outline"
+                size="sm"
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <h1
+              className="text-2xl font-bold cursor-pointer hover:bg-gray-100 px-2 py-1 rounded"
+              onClick={() => setIsQuizTitleEditing(true)}
+            >
+              {quizTitle || 'Click to add quiz title'}
+            </h1>
+          )}
           <Button
             onClick={handleAddPage}
             className="flex items-center gap-2"
