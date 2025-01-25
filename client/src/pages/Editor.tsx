@@ -92,14 +92,17 @@ export function Editor() {
 
     setIsGenerating(true);
     try {
-      const prompt = `Create an educational quiz about "${quizSubject}". The quiz should have 10-15 sentences, each with one word that needs to be completed by the student. For each missing word:
+      const prompt = `Create an educational quiz about "${quizSubject}". The quiz should have 2 paragraphs of 10-15 sentences, with each sentence with one word that needs to be completed by the student. For each missing word:
+      
       1. Provide 3 plausible but incorrect alternatives
       2. Format the output in HTML with <dropdown> tags
       3. Place the correct answer inside the <dropdown> tag
       4. Place the incorrect alternatives in the items attribute as a JSON array
       5. Add randomize="1" attribute to randomize options
+      6. Generate an image represetative of the quizSubject and insert it in the image tag as show below:
 
       Example format:
+      <p><img src="image" alt="" width="223" height="204"></p>
       <p>The capital of France is <dropdown items="[&quot;London&quot;,&quot;Berlin&quot;,&quot;Madrid&quot;]" randomize="1">Paris</dropdown>.</p>`;
 
       const response = await openai.chat.completions.create({
