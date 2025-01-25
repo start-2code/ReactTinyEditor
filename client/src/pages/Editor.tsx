@@ -173,7 +173,10 @@ export function Editor() {
     },
     onSuccess: (data) => {
       if (!currentQuizId) {
-        setCurrentQuizId(data.quiz.id);
+        const newQuizId = data.quiz.id;
+        setCurrentQuizId(newQuizId);
+        // Redirect to the specific quiz editor route
+        setLocation(`/quiz/${newQuizId}`);
       }
       queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
       toast({
@@ -262,9 +265,14 @@ export function Editor() {
         { content: '', title: quizTitle },
         {
           onSuccess: (data) => {
-            setCurrentQuizId(data.quiz.id);
-            setPageTitle('');
-            setPageDialogOpen(true);
+            const newQuizId = data.quiz.id;
+            setCurrentQuizId(newQuizId);
+            setLocation(`/quiz/${newQuizId}`);
+            // After redirect, create the page
+            setTimeout(() => {
+              setPageTitle('');
+              setPageDialogOpen(true);
+            }, 100);
           }
         }
       );
