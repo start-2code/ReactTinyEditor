@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Eye, Save, Edit2, CheckCircle, Loader2, Wand2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import type { SelectQuiz } from "@db/schema";
 import OpenAI from 'openai';
@@ -32,6 +32,7 @@ interface QuizResponse {
 }
 
 export function Editor() {
+  const queryClient = useQueryClient();
   const [content, setContent] = useState('');
   const [isPreview, setIsPreview] = useState(false);
   const [isEditorReady, setIsEditorReady] = useState(false);
