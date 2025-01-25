@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Editor as TinyMCEEditor } from '@tinymce/tinymce-react';
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Eye, Save, Edit2, CheckCircle, Loader2, Wand2 } from 'lucide-react';
+import { Eye, Save, Edit2, CheckCircle, Loader2, Wand2, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
@@ -21,28 +21,41 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useParams } from "wouter";
 
-// Initialize OpenAI client with proper environment variable access
-const openai = new OpenAI({
-  apiKey: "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",
-  dangerouslyAllowBrowser: true
-});
+interface Page {
+  id: number;
+  title: string;
+  sections: Section[];
+  orderIndex: number;
+}
+
+interface Section {
+  id: number;
+  title: string;
+  content: string;
+  orderIndex: number;
+  pageId: number;
+}
 
 interface QuizResponse {
-  quiz: SelectQuiz;
+  quiz: SelectQuiz & {
+    pages: Page[];
+  };
 }
 
 export function Editor() {
   const queryClient = useQueryClient();
-  const [content, setContent] = useState('');
+  const [currentPage, setCurrentPage] = useState<Page | null>(null);
+  const [currentSection, setCurrentSection] = useState<Section | null>(null);
   const [isPreview, setIsPreview] = useState(false);
   const [isEditorReady, setIsEditorReady] = useState(false);
-  const [quizScore, setQuizScore] = useState<{ score: number, total: number } | null>(null);
+  const [quizScore, setQuizScore] = useState<{ score: number, total: number, pageScores: Record<number, number>, sectionScores: Record<number, number> } | null>(null);
   const [currentQuizId, setCurrentQuizId] = useState<number | null>(null);
   const [isSaveDialogOpen, setSaveDialogOpen] = useState(false);
-  const [isGenerateDialogOpen, setGenerateDialogOpen] = useState(false);
+  const [isPageDialogOpen, setPageDialogOpen] = useState(false);
+  const [isSectionDialogOpen, setSectionDialogOpen] = useState(false);
+  const [pageTitle, setPageTitle] = useState('');
+  const [sectionTitle, setSectionTitle] = useState('');
   const [quizTitle, setQuizTitle] = useState('');
-  const [quizSubject, setQuizSubject] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
   const [submittedAnswers, setSubmittedAnswers] = useState<{
     value: string;
     isCorrect: boolean;
@@ -53,122 +66,128 @@ export function Editor() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const { id } = useParams();
+
   // Query to load quiz content if ID is present
   const { data: quizData, isLoading: isLoadingQuiz } = useQuery<QuizResponse>({
-    
     queryKey: [`/api/quizzes/${id}`],
-    //enabled: !!quizId,
   });
 
-  // Set content when quiz data is loaded or clear it for new quiz
   useEffect(() => {
     if (quizData?.quiz) {
-      setContent(quizData.quiz.content);
       setQuizTitle(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
-    } else if (!currentQuizId) {
-      // Clear content for new quiz
-      setContent('');
-      setQuizTitle('');
-      setCurrentQuizId(null);
-    }
-  }, [quizData, currentQuizId]);
 
-  useEffect(() => {
-    if (isEditorReady && editorRef.current && !isPreview) {
-      editorRef.current.setContent(content);
-    }
-  }, [isEditorReady, content, isPreview]);
-
-  const generateQuizContent = async () => {
-    if (!quizSubject) {
-      toast({
-        title: "Error",
-        description: "Please enter a subject for the quiz",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsGenerating(true);
-    try {
-      const prompt = `Create an educational quiz about "${quizSubject}". The quiz should have 2 paragraphs of 10-15 sentences, with each sentence with one word that needs to be completed by the student. For each missing word:
-      
-      1. Provide 3 plausible but incorrect alternatives
-      2. Format the output in HTML with <dropdown> tags
-      3. Place the correct answer inside the <dropdown> tag
-      4. Place the incorrect alternatives in the items attribute as a JSON array
-      5. Add randomize="1" attribute to randomize options
-      6. Generate an image represetative of the quizSubject and insert it in the image tag as show below:
-
-      Example format:
-      <p><img src="image" alt="" width="223" height="204"></p>
-      <p>The capital of France is <dropdown items="[&quot;London&quot;,&quot;Berlin&quot;,&quot;Madrid&quot;]" randomize="1">Paris</dropdown>.</p>`;
-
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [{ role: "user", content: prompt }],
-      });
-
-      const generatedContent = response.choices[0].message.content;
-      if (generatedContent && editorRef.current) {
-        editorRef.current.setContent(generatedContent);
-        setContent(generatedContent);
-        setGenerateDialogOpen(false);
-        toast({
-          title: "Success",
-          description: "Quiz content generated successfully",
-        });
+      // Set the first page and section as current if available
+      if (quizData.quiz.pages?.length > 0) {
+        const firstPage = quizData.quiz.pages[0];
+        setCurrentPage(firstPage);
+        if (firstPage.sections?.length > 0) {
+          setCurrentSection(firstPage.sections[0]);
+        }
       }
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to generate quiz content: " + (error as Error).message,
-        variant: "destructive",
-      });
-    } finally {
-      setIsGenerating(false);
     }
-  };
+  }, [quizData]);
+
+  // Update editor content when section changes
+  useEffect(() => {
+    if (isEditorReady && editorRef.current && !isPreview && currentSection) {
+      editorRef.current.setContent(currentSection.content);
+    }
+  }, [isEditorReady, currentSection, isPreview]);
 
   const saveMutation = useMutation({
-    mutationFn: async ({ content, title }: { content: string, title: string }) => {
-      const response = await fetch('/api/quizzes', {
-        method: 'POST',
+    mutationFn: async ({ content, title, pageId, sectionId }: { content: string; title: string; pageId?: number; sectionId?: number }) => {
+      let endpoint = '/api/quizzes';
+      let method = 'POST';
+      let body: any = { title, content };
+
+      if (currentQuizId) {
+        if (sectionId) {
+          endpoint = `/api/sections/${sectionId}`;
+          method = 'PUT';
+        } else if (pageId) {
+          endpoint = `/api/pages/${pageId}`;
+          method = 'PUT';
+        } else {
+          endpoint = `/api/quizzes/${currentQuizId}`;
+          method = 'PUT';
+        }
+      }
+
+      const response = await fetch(endpoint, {
+        method,
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ content, title }),
+        body: JSON.stringify(body),
         credentials: 'include',
       });
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(errorText || 'Failed to save quiz');
+        throw new Error(errorText || 'Failed to save');
       }
 
       return response.json();
     },
     onSuccess: (data) => {
-      setCurrentQuizId(data.quiz.id);
-      queryClient.invalidateQueries({ queryKey: ['/api/quizzes'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
       toast({
         title: "Success",
-        description: "Quiz saved successfully",
+        description: "Saved successfully",
       });
       setSaveDialogOpen(false);
-      setLocation("/");
+      setPageDialogOpen(false);
+      setSectionDialogOpen(false);
     },
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to save quiz",
+        description: error.message || "Failed to save",
         variant: "destructive",
       });
     },
   });
 
-  const handleSave = () => {
+  const handleAddPage = () => {
+    setPageTitle('');
+    setPageDialogOpen(true);
+  };
+
+  const handleAddSection = () => {
+    setSectionTitle('');
+    setSectionDialogOpen(true);
+  };
+
+  const handleSavePage = () => {
+    if (!pageTitle.trim()) {
+      toast({
+        title: "Error",
+        description: "Please enter a title for the page",
+        variant: "destructive",
+      });
+      return;
+    }
+    saveMutation.mutate({ title: pageTitle, content: '' });
+  };
+
+  const handleSaveSection = () => {
+    if (!sectionTitle.trim() || !currentPage) {
+      toast({
+        title: "Error",
+        description: "Please enter a title for the section and ensure a page is selected",
+        variant: "destructive",
+      });
+      return;
+    }
+    saveMutation.mutate({
+      title: sectionTitle,
+      content: '',
+      pageId: currentPage.id,
+    });
+  };
+
+  const handleSaveQuiz = () => {
     if (!isEditorReady) {
       toast({
         title: "Error",
@@ -178,95 +197,35 @@ export function Editor() {
       return;
     }
 
-    if (editorRef.current) {
+    if (editorRef.current && currentSection) {
       const currentContent = editorRef.current.getContent();
-      setContent(currentContent);
-      setSaveDialogOpen(true);
+      saveMutation.mutate({
+        content: currentContent,
+        title: quizTitle,
+        pageId: currentPage?.id,
+        sectionId: currentSection.id,
+      });
     }
   };
 
-  const handleSaveConfirm = () => {
-    if (!quizTitle.trim()) {
-      toast({
-        title: "Error",
-        description: "Please enter a title for the quiz",
-        variant: "destructive",
-      });
-      return;
-    }
-    saveMutation.mutate({ content, title: quizTitle });
-  };
+  const navigateSection = (direction: 'prev' | 'next') => {
+    if (!currentPage || !currentSection) return;
 
-  const togglePreview = () => {
-    if (!isEditorReady) {
-      toast({
-        title: "Error",
-        description: "Editor is not ready yet",
-        variant: "destructive",
-      });
-      return;
-    }
+    const sections = currentPage.sections;
+    const currentIndex = sections.findIndex(s => s.id === currentSection.id);
 
-    if (editorRef.current) {
-      if (isPreview) {
-        setQuizScore(null);
-        setSubmittedAnswers([]);
-        editorRef.current.setContent(content);
-      } else {
-        const currentContent = editorRef.current.getContent();
-        setContent(currentContent);
-      }
-      setIsPreview(!isPreview);
+    if (direction === 'next' && currentIndex < sections.length - 1) {
+      setCurrentSection(sections[currentIndex + 1]);
+    } else if (direction === 'prev' && currentIndex > 0) {
+      setCurrentSection(sections[currentIndex - 1]);
     }
   };
-
-  const saveAttemptMutation = useMutation({
-    mutationFn: async ({ score, maxScore, answers }: { score: number; maxScore: number; answers: any[] }) => {
-      if (!currentQuizId) {
-        throw new Error('Please save the quiz first');
-      }
-
-      const response = await fetch('/api/quiz-attempts', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          quizId: currentQuizId,
-          userId: 1, // TODO: Replace with actual user ID
-          score,
-          maxScore,
-          answers,
-        }),
-        credentials: 'include',
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to save quiz attempt');
-      }
-
-      return response.json();
-    },
-    onSuccess: () => {
-      toast({
-        title: "Success",
-        description: "Quiz attempt saved successfully",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
 
   const handleSubmitQuiz = () => {
-    if (!currentQuizId) {
+    if (!currentQuizId || !currentPage) {
       toast({
         title: "Error",
-        description: "Please save the quiz first before submitting answers",
+        description: "Please save the quiz and page first before submitting answers",
         variant: "destructive",
       });
       return;
@@ -279,6 +238,8 @@ export function Editor() {
     let score = 0;
     const total = selects.length;
     const answers: { value: string; isCorrect: boolean; correctAnswer: string; elementId: string }[] = [];
+    const pageScores: Record<number, number> = {};
+    const sectionScores: Record<number, number> = {};
 
     selects.forEach((select, index) => {
       const elementId = `quiz-select-${index}`;
@@ -295,101 +256,49 @@ export function Editor() {
         elementId
       });
 
-      if (isCorrect) score++;
+      if (isCorrect) {
+        score++;
+        pageScores[currentPage.id] = (pageScores[currentPage.id] || 0) + 1;
+        if (currentSection) {
+          sectionScores[currentSection.id] = (sectionScores[currentSection.id] || 0) + 1;
+        }
+      }
     });
 
     setSubmittedAnswers(answers);
-    setQuizScore({ score, total });
-    saveAttemptMutation.mutate({ score, maxScore: total, answers });
-  };
+    setQuizScore({ score, total, pageScores, sectionScores });
 
-
-  const transformContent = (htmlContent: string) => {
-    let transformedContent = htmlContent.replace(
-      /<cloze>(.*?)<\/cloze>/g,
-      (_match, text) => `<input type="text" class="border border-gray-300 rounded px-2 py-1 mx-1" placeholder="${text}" />`
-    );
-
-    let dropdownIndex = 0;
-    transformedContent = transformedContent.replace(
-      /<dropdown items="(.*?)"(?:\s+randomize="(\d*)")?\s*>(.*?)<\/dropdown>/g,
-      (match, itemsStr, randomize, label) => {
-        try {
-          const decodedItemsStr = itemsStr
-            .replace(/&quot;/g, '"')
-            .replace(/&apos;/g, "'")
-            .replace(/&amp;/g, '&');
-
-          const items = JSON.parse(decodedItemsStr);
-          if (!Array.isArray(items)) return match;
-
-          const allOptions = [...items];
-          if (!allOptions.includes(label)) {
-            allOptions.push(label);
-          }
-
-          if (randomize) {
-            for (let i = allOptions.length - 1; i > 0; i--) {
-              const j = Math.floor(Math.random() * (i + 1));
-              [allOptions[i], allOptions[j]] = [allOptions[j], allOptions[i]];
-            }
-          }
-
-          const elementId = `quiz-select-${dropdownIndex}`;
-          const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId);
-
-          // Base classes for consistent styling
-          let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
-
-          // Width adjustment based on content
-          selectClass += submittedAnswer?.value
-            ? ' w-fit' // Let the width fit the content naturally
-            : ' min-w-[160px] max-w-[200px]'; // Reasonable constraints for empty state
-
-          let feedbackMessage = '';
-          let feedbackClass = 'ml-2 text-sm inline-block';
-
-          if (submittedAnswer) {
-            if (submittedAnswer.value === '') {
-              selectClass += ' border-yellow-500';
-              feedbackMessage = 'Please select an answer';
-              feedbackClass += ' text-yellow-500';
-            } else if (submittedAnswer.isCorrect) {
-              selectClass += ' border-green-500';
-              feedbackMessage = 'Correct!';
-              feedbackClass += ' text-green-500';
-            } else {
-              selectClass += ' border-red-500';
-              feedbackMessage = `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
-              feedbackClass += ' text-red-500';
-            }
-          }
-
-          const options = allOptions.map((item: string) =>
-            `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
-          ).join('');
-
-          dropdownIndex++;
-
-          return `
-            <select
-              id="${elementId}"
-              data-correct-answer="${label}"
-              class="${selectClass}"
-              ${submittedAnswer ? 'disabled' : ''}
-            >
-              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
-              ${options}
-            </select>
-            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
-        } catch (error) {
-          console.error('Error parsing dropdown items:', error);
-          return match;
-        }
+    // Save the attempt
+    fetch('/api/quiz-attempts', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        quizId: currentQuizId,
+        userId: 1, // TODO: Replace with actual user ID
+        score,
+        maxScore: total,
+        pageScores: JSON.stringify(pageScores),
+        sectionScores: JSON.stringify(sectionScores),
+        answers: JSON.stringify(answers),
+      }),
+      credentials: 'include',
+    }).then(response => {
+      if (!response.ok) {
+        throw new Error('Failed to save quiz attempt');
       }
-    );
-
-    return transformedContent;
+      toast({
+        title: "Success",
+        description: "Quiz attempt saved successfully",
+      });
+    }).catch(error => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    });
   };
 
   if (isLoadingQuiz) {
@@ -410,30 +319,26 @@ export function Editor() {
           <div className="flex gap-2">
             <Button
               variant="outline"
-              onClick={() => setGenerateDialogOpen(true)}
+              onClick={handleAddPage}
               className="flex items-center gap-2"
-              disabled={!isEditorReady || isGenerating}
             >
-              {isGenerating ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Wand2 className="w-4 h-4" />
-              )}
-              Generate
+              <Plus className="w-4 h-4" />
+              Add Page
             </Button>
+            {currentPage && (
+              <Button
+                variant="outline"
+                onClick={handleAddSection}
+                className="flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                Add Section
+              </Button>
+            )}
             <Button
-              variant="outline"
-              onClick={togglePreview}
+              onClick={handleSaveQuiz}
               className="flex items-center gap-2"
-              disabled={!isEditorReady || saveMutation.isPending}
-            >
-              {isPreview ? <Edit2 className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              {isPreview ? 'Edit' : 'Preview'}
-            </Button>
-            <Button
-              onClick={handleSave}
-              className="flex items-center gap-2"
-              disabled={!isEditorReady || saveMutation.isPending}
+              disabled={!isEditorReady || saveMutation.isPending || !currentSection}
             >
               {saveMutation.isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -445,76 +350,105 @@ export function Editor() {
           </div>
         </div>
 
-        {/* Generate Dialog */}
-        <Dialog open={isGenerateDialogOpen} onOpenChange={setGenerateDialogOpen}>
+        {/* Page navigation */}
+        {quizData?.quiz.pages && quizData.quiz.pages.length > 0 && (
+          <div className="mb-4 flex gap-2">
+            {quizData.quiz.pages.map((page) => (
+              <Button
+                key={page.id}
+                variant={currentPage?.id === page.id ? "default" : "outline"}
+                onClick={() => setCurrentPage(page)}
+              >
+                {page.title}
+              </Button>
+            ))}
+          </div>
+        )}
+
+        {/* Section navigation */}
+        {currentPage?.sections && currentPage.sections.length > 0 && (
+          <div className="mb-4 flex gap-2">
+            {currentPage.sections.map((section) => (
+              <Button
+                key={section.id}
+                variant={currentSection?.id === section.id ? "default" : "outline"}
+                onClick={() => setCurrentSection(section)}
+              >
+                {section.title}
+              </Button>
+            ))}
+          </div>
+        )}
+
+        {/* Add Page Dialog */}
+        <Dialog open={isPageDialogOpen} onOpenChange={setPageDialogOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Generate Quiz Content</DialogTitle>
+              <DialogTitle>Add New Page</DialogTitle>
               <DialogDescription>
-                Enter a subject to automatically generate quiz content using AI
+                Enter a title for the new page.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="quiz-subject" className="text-right">
-                  Subject
+                <Label htmlFor="page-title" className="text-right">
+                  Title
                 </Label>
-                <Textarea
-                  id="quiz-subject"
-                  value={quizSubject}
-                  onChange={(e) => setQuizSubject(e.target.value)}
+                <Input
+                  id="page-title"
+                  value={pageTitle}
+                  onChange={(e) => setPageTitle(e.target.value)}
                   className="col-span-3"
-                  placeholder="Enter the quiz subject or topic..."
-                  rows={3}
+                  placeholder="Enter page title..."
                 />
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setGenerateDialogOpen(false)}>
+              <Button variant="outline" onClick={() => setPageDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={generateQuizContent} disabled={isGenerating}>
-                {isGenerating ? (
+              <Button onClick={handleSavePage} disabled={saveMutation.isPending}>
+                {saveMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin mr-2" />
                 ) : null}
-                Generate Content
+                Add Page
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* Save Dialog */}
-        <Dialog open={isSaveDialogOpen} onOpenChange={setSaveDialogOpen}>
+        {/* Add Section Dialog */}
+        <Dialog open={isSectionDialogOpen} onOpenChange={setSectionDialogOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Save Quiz</DialogTitle>
+              <DialogTitle>Add New Section</DialogTitle>
               <DialogDescription>
-                Enter a title for your quiz before saving.
+                Enter a title for the new section.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="quiz-title" className="text-right">
+                <Label htmlFor="section-title" className="text-right">
                   Title
                 </Label>
                 <Input
-                  id="quiz-title"
-                  value={quizTitle}
-                  onChange={(e) => setQuizTitle(e.target.value)}
+                  id="section-title"
+                  value={sectionTitle}
+                  onChange={(e) => setSectionTitle(e.target.value)}
                   className="col-span-3"
-                  placeholder="Enter quiz title..."
+                  placeholder="Enter section title..."
                 />
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>
+              <Button variant="outline" onClick={() => setSectionDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleSaveConfirm} disabled={saveMutation.isPending}>
+              <Button onClick={handleSaveSection} disabled={saveMutation.isPending}>
                 {saveMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin mr-2" />
                 ) : null}
-                Save Quiz
+                Add Section
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -522,51 +456,100 @@ export function Editor() {
 
         {isPreview ? (
           <div className="space-y-4">
+            <div className="flex items-center justify-between mb-4">
+              <Button
+                variant="outline"
+                onClick={() => navigateSection('prev')}
+                disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection!) <= 0}
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Previous Section
+              </Button>
+              <div className="text-center">
+                <h2 className="text-lg font-semibold">{currentSection?.title}</h2>
+                {quizScore && (
+                  <div className="text-sm text-gray-600">
+                    Section Score: {quizScore.sectionScores[currentSection?.id || 0] || 0}
+                    <br />
+                    Page Score: {quizScore.pageScores[currentPage?.id || 0] || 0}
+                    <br />
+                    Total Score: {quizScore.score}/{quizScore.total}
+                  </div>
+                )}
+              </div>
+              <Button
+                variant="outline"
+                onClick={() => navigateSection('next')}
+                disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection!) >= currentPage.sections.length - 1}
+              >
+                Next Section
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
             <div
               className="preview-container prose max-w-none"
-              dangerouslySetInnerHTML={{ __html: transformContent(content) }}
+              dangerouslySetInnerHTML={{ __html: currentSection?.content || '' }}
             />
             <div className="flex justify-between items-center mt-4">
-              {quizScore && (
-                <div className="text-lg font-medium">
-                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score / quizScore.total) * 100)}%)
-                </div>
-              )}
+              <Button
+                onClick={() => setIsPreview(false)}
+                variant="outline"
+                className="flex items-center gap-2"
+              >
+                <Edit2 className="w-4 h-4" />
+                Edit
+              </Button>
               <Button
                 onClick={handleSubmitQuiz}
                 className="flex items-center gap-2"
-                disabled={saveAttemptMutation.isPending || !currentQuizId || submittedAnswers.length > 0}
+                disabled={!currentQuizId || submittedAnswers.length > 0}
               >
-                {saveAttemptMutation.isPending ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <CheckCircle className="w-4 h-4" />
-                )}
+                <CheckCircle className="w-4 h-4" />
                 Submit Answers
               </Button>
             </div>
           </div>
         ) : (
-          <TinyMCEEditor
-            onInit={(evt, editor) => {
-              editorRef.current = editor;
-              setIsEditorReady(true);
-            }}
-            initialValue={content}
-            init={{
-              base_url: '/tinymce',
-              height: 500,
-              plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
-              toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
-              toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
-              content_css: "/tinymce/css/tinymce.css",
-              extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
-              menubar: false,
-              content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
-              skin: "oxide",
-              promotion: false,
-            }}
-          />
+          <>
+            {currentSection ? (
+              <>
+                <TinyMCEEditor
+                  onInit={(evt, editor) => {
+                    editorRef.current = editor;
+                    setIsEditorReady(true);
+                  }}
+                  initialValue={currentSection.content}
+                  init={{
+                    base_url: '/tinymce',
+                    height: 500,
+                    plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
+                    toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
+                    toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
+                    content_css: "/tinymce/css/tinymce.css",
+                    extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
+                    menubar: false,
+                    content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
+                    skin: "oxide",
+                    promotion: false,
+                  }}
+                />
+                <div className="flex justify-end mt-4">
+                  <Button
+                    onClick={() => setIsPreview(true)}
+                    variant="outline"
+                    className="flex items-center gap-2"
+                  >
+                    <Eye className="w-4 h-4" />
+                    Preview
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="text-center py-8 text-gray-500">
+                {currentPage ? 'Select or create a section to start editing' : 'Select or create a page to start editing'}
+              </div>
+            )}
+          </>
         )}
       </Card>
     </div>
