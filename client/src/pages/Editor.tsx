@@ -569,6 +569,37 @@ export function Editor() {
                 <h2 className="text-xl font-semibold">{currentSection.title}</h2>
                 <div className="flex gap-2">
                   <Button
+                    onClick={async () => {
+                      try {
+                        const response = await fetch('/api/generate-content', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            prompt: 'Generate a quiz question about this topic',
+                            content: editorRef.current.getContent()
+                          })
+                        });
+
+                        if (!response.ok) throw new Error('Failed to generate content');
+
+                        const { content } = await response.json();
+                        editorRef.current.insertContent(content);
+                      } catch (error) {
+                        toast({
+                          title: "Error",
+                          description: "Failed to generate content. Please try again.",
+                          variant: "destructive",
+                        });
+                      }
+                    }}
+                    variant="outline"
+                    className="flex items-center gap-2"
+                    disabled={!isEditorReady || isPreview}
+                  >
+                    <Plus className="w-4 h-4" />
+                    Generate with AI
+                  </Button>
+                  <Button
                     onClick={handlePreviewToggle}
                     variant="outline"
                     className="flex items-center gap-2"
@@ -661,10 +692,10 @@ export function Editor() {
                     plugins: [
                       'link', 'lists', 'image', 'media', 'table', 'code', 'fullscreen',
                       'searchreplace', 'accordion', 'pagebreak', 'codesample',
-                      'quiz', 'dropdown', 'wordlist', 'makegap', 'ai'
+                      'quiz', 'dropdown', 'wordlist', 'makegap'
                     ].join(' '),
                     toolbar1: 'undo redo | styles | bold italic underline | alignleft aligncenter alignright | bullist numlist | link image',
-                    toolbar2: 'quiz dropdown wordlist makegap ai | fullscreen code',
+                    toolbar2: 'quiz dropdown wordlist makegap | fullscreen code',
                     extended_valid_elements: 'quiz[*],dropdown[*],wordlist[*],gap[*]',
                     content_css: [
                       '/tinymce/css/quiz.css',
@@ -699,33 +730,6 @@ export function Editor() {
                               <option value="2">Choice 2</option>
                             </select>
                           `);
-                        }
-                      });
-
-                      editor.ui.registry.addButton('ai', {
-                        text: 'Generate with AI',
-                        onAction: async () => {
-                          try {
-                            const response = await fetch('/api/generate-content', {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({
-                                prompt: 'Generate a quiz question about this topic',
-                                content: editor.getContent()
-                              })
-                            });
-
-                            if (!response.ok) throw new Error('Failed to generate content');
-
-                            const { content } = await response.json();
-                            editor.insertContent(content);
-                          } catch (error) {
-                            toast({
-                              title: "Error",
-                              description: "Failed to generate content. Please try again.",
-                              variant: "destructive",
-                            });
-                          }
                         }
                       });
                     },
