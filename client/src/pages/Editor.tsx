@@ -73,15 +73,24 @@ export function Editor() {
       setQuizTitleInput(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
 
-      // Update current page if it exists in the new data
-      if (currentPage) {
-        const updatedPage = quizData.quiz.pages.find(p => p.id === currentPage.id);
-        if (updatedPage) {
-          setCurrentPage(updatedPage);
+      // Handle page state updates
+      if (quizData.quiz.pages && quizData.quiz.pages.length > 0) {
+        // If we have a current page, try to find it in the new data
+        if (currentPage) {
+          const updatedPage = quizData.quiz.pages.find(p => p.id === currentPage.id);
+          if (updatedPage) {
+            setCurrentPage(updatedPage);
+          } else {
+            // If current page not found, set to first page
+            setCurrentPage(quizData.quiz.pages[0]);
+          }
+        } else {
+          // No current page selected, set to first page
+          setCurrentPage(quizData.quiz.pages[0]);
         }
-      } else if (quizData.quiz.pages && quizData.quiz.pages.length > 0) {
-        // Set the first page as current if no page is selected
-        setCurrentPage(quizData.quiz.pages[0]);
+      } else {
+        // No pages in the quiz
+        setCurrentPage(null);
       }
     }
   }, [quizData]);
@@ -106,14 +115,16 @@ export function Editor() {
       return response.json();
     },
     onSuccess: (data) => {
-      // Update both quiz list and specific quiz data
+      // Update the quiz data in cache
       queryClient.setQueryData([`/api/quizzes/${currentQuizId}`], { quiz: data.quiz });
-      queryClient.invalidateQueries({ queryKey: ['/api/quizzes'] });
 
       // Set the current page to the newly created one
-      const newPage = data.quiz.pages.find(p => p.id === data.page.id);
-      if (newPage) {
-        setCurrentPage(newPage);
+      if (data.quiz?.pages?.length > 0) {
+        // Find the newly created page
+        const newPage = data.quiz.pages.find(p => p.id === data.page.id);
+        if (newPage) {
+          setCurrentPage(newPage);
+        }
       }
 
       setPageDialogOpen(false);
@@ -121,6 +132,9 @@ export function Editor() {
         title: "Success",
         description: "Page created successfully",
       });
+
+      // Force a refetch to ensure we have the latest data
+      queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
     },
     onError: (error: Error) => {
       toast({
