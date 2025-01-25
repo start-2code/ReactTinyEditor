@@ -150,12 +150,22 @@ export function Editor() {
       return response.json();
     },
     onSuccess: (data) => {
+      // Invalidate the specific quiz query
       queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
+      // Also refresh the quiz list
+      queryClient.invalidateQueries({ queryKey: ['/api/quizzes'] });
       setCurrentPage(data.page);
       setPageDialogOpen(false);
       toast({
         title: "Success",
         description: "Page created successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create page",
+        variant: "destructive",
       });
     },
   });
