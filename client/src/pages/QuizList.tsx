@@ -23,6 +23,11 @@ export function QuizList() {
     queryKey: ['/api/quizzes'],
   });
 
+  const handleOnClick = (quiz: Quiz) => {
+    console.log(`/quiz/${quiz.id}`);
+    setLocation(`/quiz/${quiz.id}`);
+  };
+  
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
       const response = await fetch(`/api/quizzes/${id}`, {
@@ -102,7 +107,7 @@ export function QuizList() {
               <div className="flex gap-2">
                 <Button 
                   variant="outline"
-                  onClick={() => setLocation(`/quiz/${quiz.id}`)}
+                  onClick={() => handleOnClick(quiz)}
                   className="flex items-center gap-2"
                 >
                   <FileEdit className="w-4 h-4" />

@@ -8,23 +8,25 @@ export const getEnvVar = (key: string): string => {
   return value;
 };
 
-// Define process for runtime error plugin
-declare global {
-  interface Window {
-    process: {
-      env: {
-        NODE_ENV: string;
-      };
-    };
-  }
-}
-
+// Process polyfill for Vite runtime error plugin
+// @ts-ignore - Required for runtime error plugin
 if (typeof window !== 'undefined' && !window.process) {
-  window.process = {
-    env: {
-      NODE_ENV: import.meta.env.MODE,
+  Object.defineProperty(window, 'process', {
+    value: {
+      env: {
+        NODE_ENV: import.meta.env.MODE,
+      },
+      // Add other required process properties
+      title: 'browser',
+      browser: true,
+      version: '',
+      versions: {},
+      platform: 'browser',
     },
-  };
+    writable: true,
+    enumerable: true,
+    configurable: true
+  });
 }
 
 // Export commonly used environment variables

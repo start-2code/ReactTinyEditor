@@ -19,10 +19,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useParams } from "wouter";
 
 // Initialize OpenAI client with proper environment variable access
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+  apiKey: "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",
+  dangerouslyAllowBrowser: true
 });
 
 interface QuizResponse {
@@ -49,11 +51,12 @@ export function Editor() {
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
   const [, setLocation] = useLocation();
-
+  const { id } = useParams();
   // Query to load quiz content if ID is present
   const { data: quizData, isLoading: isLoadingQuiz } = useQuery<QuizResponse>({
-    queryKey: ['/api/quizzes/' + currentQuizId],
-    enabled: !!currentQuizId,
+    
+    queryKey: [`/api/quizzes/${id}`],
+    //enabled: !!quizId,
   });
 
   // Set content when quiz data is loaded or clear it for new quiz
@@ -88,7 +91,7 @@ export function Editor() {
 
     setIsGenerating(true);
     try {
-      const prompt = `Create an educational quiz about "${quizSubject}". The quiz should have 4-5 sentences, each with one word that needs to be completed by the student. For each missing word:
+      const prompt = `Create an educational quiz about "${quizSubject}". The quiz should have 10-15 sentences, each with one word that needs to be completed by the student. For each missing word:
       1. Provide 3 plausible but incorrect alternatives
       2. Format the output in HTML with <dropdown> tags
       3. Place the correct answer inside the <dropdown> tag
