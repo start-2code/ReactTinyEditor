@@ -147,6 +147,7 @@ export function Editor() {
     },
     onSuccess: (data) => {
       setCurrentQuizId(data.quiz.id);
+      queryClient.invalidateQueries({ queryKey: ['/api/quizzes'] });
       toast({
         title: "Success",
         description: "Quiz saved successfully",
