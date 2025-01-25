@@ -269,7 +269,16 @@ export function Editor() {
 
   // Content Management
   const renderPageContent = () => {
-    if (!quizData?.quiz.pages || quizData.quiz.pages.length === 0) {
+    if (!currentQuizId) {
+      return (
+        <div className="text-center py-8">
+          <h3 className="text-lg font-semibold mb-4">Create Your Quiz</h3>
+          <p className="text-gray-600 mb-4">Start by adding a title to your quiz</p>
+        </div>
+      );
+    }
+
+    if (!quizData?.quiz?.pages || quizData.quiz.pages.length === 0) {
       return (
         <div className="text-center py-8">
           <h3 className="text-lg font-semibold mb-4">No Pages Yet</h3>
@@ -283,7 +292,7 @@ export function Editor() {
     }
 
     return (
-      <div className="grid grid-cols-1 gap-4">
+      <div className="grid gap-4">
         {quizData.quiz.pages.map((page) => (
           <Card key={page.id} className={`${currentPage?.id === page.id ? 'border-primary' : ''}`}>
             <CardContent className="pt-6">
