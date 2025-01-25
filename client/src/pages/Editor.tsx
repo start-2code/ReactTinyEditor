@@ -74,6 +74,10 @@ export function Editor() {
     if (quizData?.quiz) {
       setQuizTitle(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
+      // Set the first page as current if available
+      if (quizData.quiz.pages && quizData.quiz.pages.length > 0) {
+        setCurrentPage(quizData.quiz.pages[0]);
+      }
     }
   }, [quizData]);
 
@@ -181,7 +185,16 @@ export function Editor() {
   const handleAddPage = () => {
     if (!currentQuizId) {
       // Save the quiz first if it's new
-      saveMutation.mutate({ content: '', title: quizTitle || 'Untitled Quiz' });
+      saveMutation.mutate(
+        { content: '', title: quizTitle || 'Untitled Quiz' },
+        {
+          onSuccess: (data) => {
+            setCurrentQuizId(data.quiz.id);
+            setPageTitle('');
+            setPageDialogOpen(true);
+          }
+        }
+      );
     } else {
       setPageTitle('');
       setPageDialogOpen(true);
@@ -289,7 +302,17 @@ export function Editor() {
       });
       return;
     }
-    pageCreateMutation.mutate(pageTitle);
+    pageCreateMutation.mutate(pageTitle, {
+      onSuccess: (data) => {
+        queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
+        setCurrentPage(data.page);
+        setPageDialogOpen(false);
+        toast({
+          title: "Success",
+          description: "Page created successfully",
+        });
+      }
+    });
   };
 
   const handleSaveSection = () => {
@@ -446,10 +469,18 @@ export function Editor() {
                     {quizScore && (
                       <div className="text-center">
                         <div className="text-sm text-gray-600">
-                          Section Score: {quizScore.sectionScores[currentSection.id] || 0}
-                          <br />
-                          Page Score: {quizScore.pageScores[currentPage.id] || 0}
-                          <br />
+                          {currentSection && (
+                            <>
+                              Section Score: {quizScore.sectionScores[currentSection.id] || 0}
+                              <br />
+                            </>
+                          )}
+                          {currentPage && (
+                            <>
+                              Page Score: {quizScore.pageScores[currentPage.id] || 0}
+                              <br />
+                            </>
+                          )}
                           Total Score: {quizScore.score}/{quizScore.total}
                         </div>
                       </div>
