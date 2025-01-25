@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Editor as TinyMCEEditor } from '@tinymce/tinymce-react';
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Eye, Save, Edit2, CheckCircle, Loader2, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -74,19 +74,9 @@ export function Editor() {
     if (quizData?.quiz) {
       setQuizTitle(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
-
-      // Set the first page and section as current if available
-      if (quizData.quiz.pages?.length > 0) {
-        const firstPage = quizData.quiz.pages[0];
-        setCurrentPage(firstPage);
-        if (firstPage.sections?.length > 0) {
-          setCurrentSection(firstPage.sections[0]);
-        }
-      }
     }
   }, [quizData]);
 
-  // Update editor content when section changes
   useEffect(() => {
     if (isEditorReady && editorRef.current && !isPreview && currentSection) {
       editorRef.current.setContent(currentSection.content);
@@ -211,6 +201,71 @@ export function Editor() {
     setSectionDialogOpen(true);
   };
 
+  // Content Management
+  const renderPageContent = () => {
+    if (!quizData?.quiz.pages || quizData.quiz.pages.length === 0) {
+      return (
+        <div className="text-center py-8">
+          <h3 className="text-lg font-semibold mb-4">No Pages Yet</h3>
+          <p className="text-gray-600 mb-4">Start by creating your first page</p>
+          <Button onClick={handleAddPage} className="flex items-center gap-2">
+            <Plus className="w-4 h-4" />
+            Add First Page
+          </Button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="grid grid-cols-1 gap-4">
+        {quizData.quiz.pages.map((page) => (
+          <Card key={page.id} className={`${currentPage?.id === page.id ? 'border-primary' : ''}`}>
+            <CardContent className="pt-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-semibold">{page.title}</h3>
+                <div className="flex gap-2">
+                  <Button
+                    variant={currentPage?.id === page.id ? "default" : "outline"}
+                    onClick={() => setCurrentPage(page)}
+                  >
+                    {currentPage?.id === page.id ? 'Selected' : 'Select Page'}
+                  </Button>
+                  {currentPage?.id === page.id && (
+                    <Button
+                      variant="outline"
+                      onClick={handleAddSection}
+                      className="flex items-center gap-2"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add Section
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {page.sections && page.sections.length > 0 ? (
+                <div className="grid grid-cols-1 gap-2 mt-4">
+                  {page.sections.map((section) => (
+                    <Button
+                      key={section.id}
+                      variant={currentSection?.id === section.id ? "default" : "outline"}
+                      onClick={() => setCurrentSection(section)}
+                      className="justify-start"
+                    >
+                      {section.title}
+                    </Button>
+                  ))}
+                </div>
+              ) : currentPage?.id === page.id ? (
+                <p className="text-sm text-gray-500">No sections yet. Add a section to begin.</p>
+              ) : null}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  };
+
   const handleSaveQuiz = () => {
     if (!isEditorReady || !currentSection) {
       toast({
@@ -327,74 +382,127 @@ export function Editor() {
   return (
     <div className="container mx-auto p-4 max-w-5xl">
       <Card className="p-6">
-        <div className="flex justify-between items-center mb-4">
+        <div className="flex justify-between items-center mb-6">
           <h1 className="text-2xl font-bold">
-            {currentQuizId ? 'Edit Quiz' : 'Create New Quiz'}
+            {currentQuizId ? quizTitle : 'Create New Quiz'}
           </h1>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={handleAddPage}
-              className="flex items-center gap-2"
-            >
-              <Plus className="w-4 h-4" />
-              Add Page
-            </Button>
-            {currentPage && (
-              <Button
-                variant="outline"
-                onClick={handleAddSection}
-                className="flex items-center gap-2"
-              >
-                <Plus className="w-4 h-4" />
-                Add Section
-              </Button>
-            )}
-            {currentSection && (
-              <Button
-                onClick={handleSaveQuiz}
-                className="flex items-center gap-2"
-                disabled={!isEditorReady || saveMutation.isPending}
-              >
-                {saveMutation.isPending ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Save className="w-4 h-4" />
-                )}
-                Save
-              </Button>
-            )}
-          </div>
+          <Button
+            onClick={handleAddPage}
+            className="flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            Add Page
+          </Button>
         </div>
 
-        {/* Page navigation */}
-        {quizData?.quiz.pages && quizData.quiz.pages.length > 0 && (
-          <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
-            {quizData.quiz.pages.map((page) => (
-              <Button
-                key={page.id}
-                variant={currentPage?.id === page.id ? "default" : "outline"}
-                onClick={() => setCurrentPage(page)}
-              >
-                {page.title}
-              </Button>
-            ))}
-          </div>
-        )}
+        {/* Pages and Sections Hierarchy */}
+        <div className="mb-8">
+          {renderPageContent()}
+        </div>
 
-        {/* Section navigation */}
-        {currentPage?.sections && currentPage.sections.length > 0 && (
-          <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
-            {currentPage.sections.map((section) => (
-              <Button
-                key={section.id}
-                variant={currentSection?.id === section.id ? "default" : "outline"}
-                onClick={() => setCurrentSection(section)}
-              >
-                {section.title}
-              </Button>
-            ))}
-          </div>
+        {/* Editor/Preview Area */}
+        {currentSection && (
+          <Card className="mt-6">
+            <CardContent className="pt-6">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold">{currentSection.title}</h2>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handlePreviewToggle}
+                    variant="outline"
+                    className="flex items-center gap-2"
+                  >
+                    {isPreview ? <Edit2 className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {isPreview ? 'Edit' : 'Preview'}
+                  </Button>
+                  {!isPreview && (
+                    <Button
+                      onClick={handleSaveQuiz}
+                      className="flex items-center gap-2"
+                      disabled={!isEditorReady || saveMutation.isPending}
+                    >
+                      {saveMutation.isPending ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Save className="w-4 h-4" />
+                      )}
+                      Save
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {isPreview ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <Button
+                      variant="outline"
+                      onClick={() => navigateSection('prev')}
+                      disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection) <= 0}
+                    >
+                      <ChevronLeft className="w-4 h-4 mr-2" />
+                      Previous Section
+                    </Button>
+                    {quizScore && (
+                      <div className="text-center">
+                        <div className="text-sm text-gray-600">
+                          Section Score: {quizScore.sectionScores[currentSection.id] || 0}
+                          <br />
+                          Page Score: {quizScore.pageScores[currentPage.id] || 0}
+                          <br />
+                          Total Score: {quizScore.score}/{quizScore.total}
+                        </div>
+                      </div>
+                    )}
+                    <Button
+                      variant="outline"
+                      onClick={() => navigateSection('next')}
+                      disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection) >= currentPage.sections.length - 1}
+                    >
+                      Next Section
+                      <ChevronRight className="w-4 h-4 ml-2" />
+                    </Button>
+                  </div>
+                  <div
+                    className="preview-container prose max-w-none"
+                    dangerouslySetInnerHTML={{ __html: currentSection.content }}
+                  />
+                  {!quizScore && (
+                    <div className="flex justify-end mt-4">
+                      <Button
+                        onClick={handleSubmitQuiz}
+                        className="flex items-center gap-2"
+                      >
+                        <CheckCircle className="w-4 h-4" />
+                        Submit Answers
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <TinyMCEEditor
+                  onInit={(evt, editor) => {
+                    editorRef.current = editor;
+                    setIsEditorReady(true);
+                  }}
+                  initialValue={currentSection.content}
+                  init={{
+                    base_url: '/tinymce',
+                    height: 500,
+                    plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
+                    toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
+                    toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
+                    content_css: "/tinymce/css/tinymce.css",
+                    extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
+                    menubar: false,
+                    content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
+                    skin: "oxide",
+                    promotion: false,
+                  }}
+                />
+              )}
+            </CardContent>
+          </Card>
         )}
 
         {/* Add Page Dialog */}
@@ -470,105 +578,6 @@ export function Editor() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-
-        {/* Content Area */}
-        {isPreview ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between mb-4">
-              <Button
-                variant="outline"
-                onClick={() => navigateSection('prev')}
-                disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection!) <= 0}
-              >
-                <ChevronLeft className="w-4 h-4 mr-2" />
-                Previous Section
-              </Button>
-              <div className="text-center">
-                <h2 className="text-lg font-semibold">{currentSection?.title}</h2>
-                {quizScore && (
-                  <div className="text-sm text-gray-600">
-                    Section Score: {quizScore.sectionScores[currentSection?.id || 0] || 0}
-                    <br />
-                    Page Score: {quizScore.pageScores[currentPage?.id || 0] || 0}
-                    <br />
-                    Total Score: {quizScore.score}/{quizScore.total}
-                  </div>
-                )}
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => navigateSection('next')}
-                disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection!) >= currentPage.sections.length - 1}
-              >
-                Next Section
-                <ChevronRight className="w-4 h-4 ml-2" />
-              </Button>
-            </div>
-            <div
-              className="preview-container prose max-w-none"
-              dangerouslySetInnerHTML={{ __html: currentSection?.content || '' }}
-            />
-            <div className="flex justify-between items-center mt-4">
-              <Button
-                onClick={handlePreviewToggle}
-                variant="outline"
-                className="flex items-center gap-2"
-              >
-                <Edit2 className="w-4 h-4" />
-                Edit
-              </Button>
-              <Button
-                onClick={handleSubmitQuiz}
-                className="flex items-center gap-2"
-                disabled={submittedAnswers.length > 0}
-              >
-                <CheckCircle className="w-4 h-4" />
-                Submit Answers
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <>
-            {currentSection ? (
-              <>
-                <TinyMCEEditor
-                  onInit={(evt, editor) => {
-                    editorRef.current = editor;
-                    setIsEditorReady(true);
-                  }}
-                  initialValue={currentSection.content}
-                  init={{
-                    base_url: '/tinymce',
-                    height: 500,
-                    plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
-                    toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
-                    toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
-                    content_css: "/tinymce/css/tinymce.css",
-                    extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
-                    menubar: false,
-                    content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
-                    skin: "oxide",
-                    promotion: false,
-                  }}
-                />
-                <div className="flex justify-end mt-4">
-                  <Button
-                    onClick={handlePreviewToggle}
-                    variant="outline"
-                    className="flex items-center gap-2"
-                  >
-                    <Eye className="w-4 h-4" />
-                    Preview
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <div className="text-center py-8 text-gray-500">
-                {currentPage ? 'Select or create a section to start editing' : 'Select or create a page to start editing'}
-              </div>
-            )}
-          </>
-        )}
       </Card>
     </div>
   );
