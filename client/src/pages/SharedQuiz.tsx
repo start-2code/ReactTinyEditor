@@ -104,31 +104,40 @@ export function SharedQuiz() {
   };
 
   const handleSubmitQuiz = () => {
-    const selects = document.querySelectorAll('select[data-correct-answer]');
-    let score = 0;
-    const total = selects.length;
-    const currentAnswers: Record<string, { value: string; isCorrect: boolean; correctAnswer: string }> = {};
+    let totalScore = 0;
+    let totalQuestions = 0;
+    const newSectionAnswers: Record<number, Record<string, { value: string; isCorrect: boolean; correctAnswer: string }>> = {};
 
-    selects.forEach((select) => {
-      const elementId = select.id;
-      const correctAnswer = select.getAttribute('data-correct-answer');
-      const selectedValue = (select as HTMLSelectElement).value;
-      const isCorrect = selectedValue === correctAnswer;
+    data?.quiz.pages.forEach(page => {
+      page.sections.forEach(section => {
+        const sectionContainer = document.querySelector(`[data-section-id="${section.id}"]`);
+        if (!sectionContainer) return;
 
-      if (isCorrect) score++;
+        const selects = sectionContainer.querySelectorAll('select[data-correct-answer]');
+        const sectionAnswers: Record<string, { value: string; isCorrect: boolean; correctAnswer: string }> = {};
 
-      currentAnswers[elementId] = {
-        value: selectedValue,
-        isCorrect,
-        correctAnswer: correctAnswer || '',
-      };
+        selects.forEach((select) => {
+          const elementId = select.id;
+          const correctAnswer = select.getAttribute('data-correct-answer');
+          const selectedValue = (select as HTMLSelectElement).value;
+          const isCorrect = selectedValue === correctAnswer;
+
+          if (isCorrect) totalScore++;
+          totalQuestions++;
+
+          sectionAnswers[elementId] = {
+            value: selectedValue,
+            isCorrect,
+            correctAnswer: correctAnswer || '',
+          };
+        });
+
+        newSectionAnswers[section.id] = sectionAnswers;
+      });
     });
 
-    setSectionAnswers(prev => ({
-      ...prev,
-      [currentSectionId || 0]: currentAnswers
-    }));
-    setQuizScore({ score, total });
+    setSectionAnswers(newSectionAnswers);
+    setQuizScore({ score: totalScore, total: totalQuestions });
 
     toast({
       title: "Quiz Submitted",
@@ -200,7 +209,7 @@ export function SharedQuiz() {
             <div key={page.id} className="mb-8">
               <h2 className="text-xl font-semibold mb-4">{page.title}</h2>
               {page.sections.map((section) => (
-                <div key={section.id} className="mb-4">
+                <div key={section.id} className="mb-4" data-section-id={section.id}>
                   <h3 className="text-lg font-medium mb-2">{section.title}</h3>
                   <div 
                     className="prose max-w-none"
