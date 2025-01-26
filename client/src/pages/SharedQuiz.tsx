@@ -50,6 +50,10 @@ export function SharedQuiz() {
           const items = JSON.parse(decodedItemsStr);
           if (!Array.isArray(items)) return match;
 
+          const elementId = `quiz-select-${dropdownIndex}`;
+          const sectionId = currentSectionId || 0;
+          const submittedAnswer = sectionAnswers[sectionId]?.[elementId];
+
           const allOptions = [...items];
           if (!allOptions.includes(label)) {
             allOptions.push(label);
@@ -62,33 +66,36 @@ export function SharedQuiz() {
             }
           }
 
-          const elementId = `quiz-select-${dropdownIndex}`;
-          const sectionId = Number(id); // Use the quiz ID since we're showing all sections
-          const submittedAnswer = sectionAnswers[sectionId]?.[elementId];
-
           let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
-          selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
+          selectClass += ' min-w-[160px] max-w-[200px]';
+
+          const options = allOptions.map((item: string) =>
+            `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
+          ).join('');
+
+          dropdownIndex++;
 
           if (quizScore && submittedAnswer) {
             selectClass += submittedAnswer.isCorrect ? ' border-green-500' : ' border-red-500';
             const feedbackClass = submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500';
-            const feedbackMessage = submittedAnswer.isCorrect 
-              ? 'Correct!' 
-              : `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
-
+            
             return `
-              <span class="quiz-answer-container inline-flex items-center gap-2">
+              <div class="inline-flex items-center gap-2">
                 <select
                   id="${elementId}"
                   data-correct-answer="${label}"
                   class="${selectClass}"
                   disabled
                 >
-                  <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
+                  <option value="" disabled>Select...</option>
                   ${options}
                 </select>
-                <span class="ml-2 ${feedbackClass}">${feedbackMessage}</span>
-              </span>
+                <span class="${feedbackClass}">
+                  ${submittedAnswer.isCorrect 
+                    ? '✓ Correct!' 
+                    : `✗ Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
+                </span>
+              </div>
             `;
           }
 
@@ -126,7 +133,6 @@ export function SharedQuiz() {
   const handleSubmitQuiz = () => {
     let totalScore = 0;
     let totalQuestions = 0;
-    const quizId = Number(id);
     const newSectionAnswers: Record<number, Record<string, { value: string; isCorrect: boolean; correctAnswer: string }>> = {};
 
     data?.quiz.pages.forEach(page => {
