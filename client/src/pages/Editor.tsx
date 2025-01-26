@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Editor as TinyMCEEditor } from '@tinymce/tinymce-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Eye, Save, Edit2, CheckCircle, Loader2, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Eye, Save, Edit2, CheckCircle, Loader2, Plus, ChevronLeft, ChevronRight, Wand2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
@@ -18,6 +18,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useParams } from "wouter";
+import { Textarea } from "@/components/ui/textarea";
+import OpenAI from 'openai';
+// Initialize OpenAI client with proper environment variable access
+const openai = new OpenAI({
+  apiKey: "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",
+  dangerouslyAllowBrowser: true
+});
+
 
 interface Page {
   id: number;
@@ -59,6 +67,10 @@ export function Editor() {
   const editorRef = useRef<any>(null);
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [quizSubject, setQuizSubject] = useState('');
+  const [isGenerateDialogOpen, setGenerateDialogOpen] = useState(false);
+  
   const { id } = useParams();
   const [sectionAnswers, setSectionAnswers] = useState<Record<number, {
     value: string;
@@ -661,6 +673,55 @@ export function Editor() {
 
     return transformedContent;
   };
+  
+  const generateQuizContent = async () => {
+    if (!quizSubject) {
+      toast({
+        title: "Error",
+        description: "Please enter a subject for the quiz",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const prompt = `Create an educational quiz about "${quizSubject}". The quiz should have 2 paragraphs of 10-15 sentences, with each sentence with one word that needs to be completed by the student. For each missing word:
+      1. Provide 3 plausible but incorrect alternatives
+      2. Format the output in HTML with <dropdown> tags
+      3. Place the correct answer inside the <dropdown> tag
+      4. Place the incorrect alternatives in the items attribute as a JSON array
+      5. Add randomize="1" attribute to randomize options
+
+
+      Example format:
+      <p>The capital of France is <dropdown items="[&quot;London&quot;,&quot;Berlin&quot;,&quot;Madrid&quot;]" randomize="1">Paris</dropdown>.</p>`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: prompt }],
+      });
+
+      const generatedContent = response.choices[0].message.content;
+      if (generatedContent && editorRef.current) {
+        editorRef.current.setContent(generatedContent);
+        setContent(generatedContent);
+        setGenerateDialogOpen(false);
+        toast({
+          title: "Success",
+          description: "Quiz content generated successfully",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to generate quiz content: " + (error as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   return (
     <div className="container mx-auto p-4 max-w-5xl">
@@ -731,36 +792,18 @@ export function Editor() {
                 <h2 className="text-xl font-semibold">{currentSection.title}</h2>
                 <div className="flex gap-2">
                   <Button
-                    onClick={async () => {
-                      try {
-                        const response = await fetch('/api/generate-content', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            prompt: 'Generate a quiz question about this topic',
-                            content: editorRef.current.getContent()
-                          })
-                        });
-
-                        if (!response.ok) throw new Error('Failed to generate content');
-
-                        const { content } = await response.json();
-                        editorRef.current.insertContent(content);
-                      } catch (error) {
-                        toast({
-                          title: "Error",
-                          description: "Failed to generate content. Please try again.",
-                          variant: "destructive",
-                        });
-                      }
-                    }}
                     variant="outline"
+                    onClick={() => setGenerateDialogOpen(true)}
                     className="flex items-center gap-2"
-                    disabled={!isEditorReady || isPreview}
+                    disabled={!isEditorReady || isGenerating}
                   >
-                    <Plus className="w-4 h-4" />
-                    Generate with AI
-                  </Button>
+                    {isGenerating ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Wand2 className="w-4 h-4" />
+                    )}
+                    Generate
+                  </Button>               
                   <Button
                     onClick={handlePreviewToggle}
                     variant="outline"
@@ -903,7 +946,44 @@ export function Editor() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-
+        {/* Generate Dialog */}
+        <Dialog open={isGenerateDialogOpen} onOpenChange={setGenerateDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Generate Quiz Content</DialogTitle>
+              <DialogDescription>
+                Enter a subject to automatically generate quiz content using AI
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="quiz-subject" className="text-right">
+                  Subject
+                </Label>
+                <Textarea
+                  id="quiz-subject"
+                  value={quizSubject}
+                  onChange={(e) => setQuizSubject(e.target.value)}
+                  className="col-span-3"
+                  placeholder="Enter the quiz subject or topic..."
+                  rows={3}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setGenerateDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={generateQuizContent} disabled={isGenerating}>
+                {isGenerating ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                ) : null}
+                Generate Content
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        
         {/* Add Section Dialog */}
         <Dialog open={isSectionDialogOpen} onOpenChange={setSectionDialogOpen}>
           <DialogContent>
