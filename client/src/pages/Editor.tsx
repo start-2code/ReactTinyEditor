@@ -900,7 +900,7 @@ export function Editor() {
               </Dialog>
 
               {/* Editor */}
-              {!isPreviewDialogOpen ? (
+              {!isPreviewDialogOpen && (
                 <TinyMCEEditor
                   onInit={(evt, editor) => {
                     editorRef.current = editor;
@@ -924,8 +924,7 @@ export function Editor() {
                     promotion: false,
                   }}
                 />
-              ) : null }
-                <TinyMCEEditor
+              )}
                   onInit={(evt, editor) => {
                     editorRef.current = editor;
                     setIsEditorReady(true);
