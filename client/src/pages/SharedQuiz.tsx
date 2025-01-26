@@ -141,7 +141,7 @@ export function SharedQuiz() {
 
     toast({
       title: "Quiz Submitted",
-      description: `Your score: ${score}/${total}`,
+      description: `Your score: ${totalScore}/${totalQuestions}`,
     });
   };
 
