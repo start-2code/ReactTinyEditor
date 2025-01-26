@@ -925,29 +925,6 @@ export function Editor() {
                   }}
                 />
               )}
-                  onInit={(evt, editor) => {
-                    editorRef.current = editor;
-                    setIsEditorReady(true);
-                  }}
-                  value={content}
-                  onEditorChange={(newContent) => {
-                    setContent(newContent);
-                  }}
-                  init={{
-                    base_url: '/tinymce',
-                    height: 500,
-                    plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
-                    toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
-                    toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
-                    content_css: "/tinymce/css/tinymce.css",
-                    extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
-                    menubar: false,
-                    content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
-                    skin: "oxide",
-                    promotion: false,
-                  }}
-                />
-              )}
             </CardContent>
           </Card>
         )}
