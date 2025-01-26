@@ -98,10 +98,17 @@ export function SharedQuiz() {
               </div>
             `;
           }
-            `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
-          ).join('');
 
-          dropdownIndex++;
+          return `
+            <select
+              id="${elementId}"
+              data-correct-answer="${label}"
+              class="${selectClass}"
+            >
+              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
+              ${options}
+            </select>
+          `;
 
           return `
             <select
