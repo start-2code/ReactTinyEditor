@@ -60,6 +60,12 @@ export function Editor() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const { id } = useParams();
+  const [sectionAnswers, setSectionAnswers] = useState<Record<number, {
+    value: string;
+    isCorrect: boolean;
+    correctAnswer: string;
+    elementId: string;
+  }[]>>({});
 
   // Query to load quiz content if ID is present
   const { data: quizData, isLoading: isLoadingQuiz } = useQuery<QuizResponse>({
@@ -94,7 +100,7 @@ export function Editor() {
         // No pages in the quiz
         setCurrentPage(null);
       }
-    } 
+    }
   }, [quizData,currentQuizId]);
 
   useEffect(() => {
@@ -434,6 +440,14 @@ export function Editor() {
   const navigateSection = (direction: 'prev' | 'next') => {
     if (!currentPage || !currentSection) return;
 
+    // Store current section's answers if any exist
+    if (submittedAnswers.length > 0) {
+      setSectionAnswers(prev => ({
+        ...prev,
+        [currentSection.id]: submittedAnswers
+      }));
+    }
+
     const sections = currentPage.sections;
     const currentIndex = sections.findIndex(s => s.id === currentSection.id);
 
@@ -441,21 +455,29 @@ export function Editor() {
       const nextSection = sections[currentIndex + 1];
       setCurrentSection(nextSection);
       setContent(nextSection.content);
+      // Restore answers for the next section if they exist
+      setSubmittedAnswers(sectionAnswers[nextSection.id] || []);
     } else if (direction === 'prev' && currentIndex > 0) {
       const prevSection = sections[currentIndex - 1];
       setCurrentSection(prevSection);
       setContent(prevSection.content);
+      // Restore answers for the previous section if they exist
+      setSubmittedAnswers(sectionAnswers[prevSection.id] || []);
     }
   };
 
   const handlePreviewToggle = () => {
     setIsPreview(!isPreview);
-    setQuizScore(null);
-    setSubmittedAnswers([]);
+    if (!isPreview) {
+      // Clear all answers when entering preview mode
+      setQuizScore(null);
+      setSubmittedAnswers([]);
+      setSectionAnswers({});
+    }
   };
 
   const handleSubmitQuiz = () => {
-    if (!currentQuizId || !currentPage) {
+    if (!currentQuizId || !currentPage || !currentSection) {
       toast({
         title: "Error",
         description: "Please save the quiz first",
@@ -492,13 +514,16 @@ export function Editor() {
       if (isCorrect) {
         score++;
         pageScores[currentPage.id] = (pageScores[currentPage.id] || 0) + 1;
-        if (currentSection) {
-          sectionScores[currentSection.id] = (sectionScores[currentSection.id] || 0) + 1;
-        }
+        sectionScores[currentSection.id] = (sectionScores[currentSection.id] || 0) + 1;
       }
     });
 
     setSubmittedAnswers(answers);
+    // Store answers for the current section
+    setSectionAnswers(prev => ({
+      ...prev,
+      [currentSection.id]: answers
+    }));
     setQuizScore({ score, total, pageScores, sectionScores });
   };
 
@@ -542,7 +567,8 @@ export function Editor() {
             allOptions.push(label);
           }
 
-          if (randomize) {
+          // Only randomize if we haven't submitted answers for this section
+          if (randomize && submittedAnswers.length === 0) {
             for (let i = allOptions.length - 1; i > 0; i--) {
               const j = Math.floor(Math.random() * (i + 1));
               [allOptions[i], allOptions[j]] = [allOptions[j], allOptions[i]];
@@ -552,13 +578,8 @@ export function Editor() {
           const elementId = `quiz-select-${dropdownIndex}`;
           const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId);
 
-          // Base classes for consistent styling
           let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
-
-          // Width adjustment based on content
-          selectClass += submittedAnswer?.value
-            ? ' w-fit' // Let the width fit the content naturally
-            : ' min-w-[160px] max-w-[200px]'; // Reasonable constraints for empty state
+          selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
 
           let feedbackMessage = '';
           let feedbackClass = 'ml-2 text-sm inline-block';
@@ -771,7 +792,7 @@ export function Editor() {
                   </div>
                   <div
                     className="preview-container prose max-w-none"
-                    dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content)  }}
+                    dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content) }}
                   />
                   {!quizScore && (
                     <div className="flex justify-end mt-4">
@@ -786,26 +807,26 @@ export function Editor() {
                   )}
                 </div>
               ) : (
-            <TinyMCEEditor
-              onInit={(evt, editor) => {
-                editorRef.current = editor;
-                setIsEditorReady(true);
-              }}
-              initialValue={content}
-              init={{
-                base_url: '/tinymce',
-                height: 500,
-                plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
-                toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
-                toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
-                content_css: "/tinymce/css/tinymce.css",
-                extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
-                menubar: false,
-                content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
-                skin: "oxide",
-                promotion: false,
-              }}
-            />
+                <TinyMCEEditor
+                  onInit={(evt, editor) => {
+                    editorRef.current = editor;
+                    setIsEditorReady(true);
+                  }}
+                  initialValue={content}
+                  init={{
+                    base_url: '/tinymce',
+                    height: 500,
+                    plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
+                    toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
+                    toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
+                    content_css: "/tinymce/css/tinymce.css",
+                    extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
+                    menubar: false,
+                    content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
+                    skin: "oxide",
+                    promotion: false,
+                  }}
+                />
               )}
             </CardContent>
           </Card>
