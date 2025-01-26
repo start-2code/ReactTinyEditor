@@ -376,7 +376,13 @@ export function Editor() {
                     <Button
                       key={section.id}
                       variant={currentSection?.id === section.id ? "default" : "outline"}
-                      onClick={() => setCurrentSection(section)}
+                      onClick={() => {
+                        setCurrentSection(section);
+                        setContent(section.content || '');
+                        if (editorRef.current) {
+                          editorRef.current.setContent(section.content || '');
+                        }
+                      }}
                       className="justify-start"
                     >
                       {section.title}
