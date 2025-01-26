@@ -207,6 +207,41 @@ export function registerRoutes(app: Express): Server {
     } catch (error) {
       console.error('Error creating section:', error);
       res.status(500).json({ message: 'Failed to create section' });
+
+  // Get quiz for sharing (without answers)
+  app.get('/api/quizzes/:id/share', async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+
+      if (isNaN(id)) {
+        return res.status(400).json({ message: 'Invalid quiz ID' });
+      }
+
+      const quiz = await db.query.quizzes.findFirst({
+        where: eq(quizzes.id, id),
+        with: {
+          pages: {
+            orderBy: (pages, { asc }) => [asc(pages.orderIndex)],
+            with: {
+              sections: {
+                orderBy: (sections, { asc }) => [asc(sections.orderIndex)]
+              }
+            }
+          }
+        }
+      });
+
+      if (!quiz) {
+        return res.status(404).json({ message: 'Quiz not found' });
+      }
+
+      res.json({ quiz });
+    } catch (error) {
+      console.error('Error fetching shared quiz:', error);
+      res.status(500).json({ message: 'Failed to fetch shared quiz' });
+    }
+  });
+
     }
   });
 

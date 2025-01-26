@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle } from "lucide-react";
 import { Editor } from "@/pages/Editor";
 import { QuizList } from "@/pages/QuizList";
+import { SharedQuiz } from "@/pages/SharedQuiz";
 
 function App() {
   return (
@@ -10,6 +11,7 @@ function App() {
       <Route path="/" component={QuizList} />
       <Route path="/editor" component={Editor} />
       <Route path="/quiz/:id" component={Editor} />
+      <Route path="/quiz/:id/share" component={SharedQuiz} />
       <Route component={NotFound} />
     </Switch>
   );

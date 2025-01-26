@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, FileEdit, Loader2, Trash2 } from "lucide-react";
+import { Plus, FileEdit, Loader2, Trash2, Share } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 
@@ -112,6 +112,21 @@ export function QuizList() {
                 >
                   <FileEdit className="w-4 h-4" />
                   Edit
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    const shareUrl = `${window.location.origin}/quiz/${quiz.id}/share`;
+                    navigator.clipboard.writeText(shareUrl);
+                    toast({
+                      title: "Share link copied!",
+                      description: "Send this link to share your quiz.",
+                    });
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <Share className="w-4 h-4" />
+                  Share
                 </Button>
                 <Button 
                   variant="destructive"
