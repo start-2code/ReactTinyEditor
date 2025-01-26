@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
@@ -28,7 +27,8 @@ export function SharedQuiz() {
   const [username, setUsername] = useState("");
   const [isStarted, setIsStarted] = useState(false);
   const [quizScore, setQuizScore] = useState<{ score: number; total: number } | null>(null);
-  const [submittedAnswers, setSubmittedAnswers] = useState<Record<string, { value: string; isCorrect: boolean; correctAnswer: string }>>({});
+  const [sectionAnswers, setSectionAnswers] = useState<Record<number, Record<string, { value: string; isCorrect: boolean; correctAnswer: string }>>>({});
+  const [currentSectionId, setCurrentSectionId] = useState<number | null>(null);
   const { toast } = useToast();
 
   const { data, isLoading, error } = useQuery<{ quiz: Quiz }>({
@@ -63,7 +63,7 @@ export function SharedQuiz() {
           }
 
           const elementId = `quiz-select-${dropdownIndex}`;
-          const submittedAnswer = submittedAnswers[elementId];
+          const submittedAnswer = sectionAnswers[currentSectionId || 0] ? sectionAnswers[currentSectionId || 0][elementId] : undefined;
 
           let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
           selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
@@ -83,7 +83,7 @@ export function SharedQuiz() {
               id="${elementId}"
               data-correct-answer="${label}"
               class="${selectClass}"
-              ${submittedAnswer ? 'disabled' : ''}
+              onChange={() => {}}  ${submittedAnswer ? 'disabled' : ''}
             >
               <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
               ${options}
@@ -104,6 +104,7 @@ export function SharedQuiz() {
   };
 
   const handleSubmitQuiz = () => {
+    //This section needs significant revision to handle section-based answers
     const selects = document.querySelectorAll('select[data-correct-answer]');
     let score = 0;
     const total = selects.length;
@@ -124,7 +125,7 @@ export function SharedQuiz() {
       };
     });
 
-    setSubmittedAnswers(answers);
+    //setSubmittedAnswers(answers);  This line needs to be updated to handle sectionAnswers
     setQuizScore({ score, total });
 
     toast({
@@ -185,14 +186,14 @@ export function SharedQuiz() {
         <CardContent className="pt-6">
           <h1 className="text-2xl font-bold mb-4">{data?.quiz.title}</h1>
           <p className="text-gray-500 mb-4">Taking quiz as: {username}</p>
-          
+
           {quizScore && (
             <div className="mb-4 p-4 bg-gray-50 rounded-lg">
               <h3 className="font-semibold">Quiz Results</h3>
               <p>Your score: {quizScore.score}/{quizScore.total}</p>
             </div>
           )}
-          
+
           {data?.quiz.pages.map((page) => (
             <div key={page.id} className="mb-8">
               <h2 className="text-xl font-semibold mb-4">{page.title}</h2>
