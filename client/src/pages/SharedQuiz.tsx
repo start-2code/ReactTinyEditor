@@ -5,7 +5,8 @@ import { useParams } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2 } from "lucide-react";
+import { Loader2, CheckCircle } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 interface Quiz {
   id: number;
@@ -26,11 +27,111 @@ export function SharedQuiz() {
   const { id } = useParams();
   const [username, setUsername] = useState("");
   const [isStarted, setIsStarted] = useState(false);
+  const [quizScore, setQuizScore] = useState<{ score: number; total: number } | null>(null);
+  const [submittedAnswers, setSubmittedAnswers] = useState<Record<string, { value: string; isCorrect: boolean; correctAnswer: string }>>({});
+  const { toast } = useToast();
 
   const { data, isLoading, error } = useQuery<{ quiz: Quiz }>({
     queryKey: [`/api/quizzes/${id}/share`],
     enabled: !!id,
   });
+
+  const transformContent = (htmlContent: string) => {
+    let dropdownIndex = 0;
+    const transformedContent = htmlContent.replace(
+      /<dropdown items="(.*?)"(?:\s+randomize="(\d*)")?\s*>(.*?)<\/dropdown>/g,
+      (match, itemsStr, randomize, label) => {
+        try {
+          const decodedItemsStr = itemsStr
+            .replace(/&quot;/g, '"')
+            .replace(/&apos;/g, "'")
+            .replace(/&amp;/g, '&');
+
+          const items = JSON.parse(decodedItemsStr);
+          if (!Array.isArray(items)) return match;
+
+          const allOptions = [...items];
+          if (!allOptions.includes(label)) {
+            allOptions.push(label);
+          }
+
+          if (randomize) {
+            for (let i = allOptions.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [allOptions[i], allOptions[j]] = [allOptions[j], allOptions[i]];
+            }
+          }
+
+          const elementId = `quiz-select-${dropdownIndex}`;
+          const submittedAnswer = submittedAnswers[elementId];
+
+          let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
+          selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
+
+          if (submittedAnswer) {
+            selectClass += submittedAnswer.isCorrect ? ' border-green-500' : ' border-red-500';
+          }
+
+          const options = allOptions.map((item: string) =>
+            `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
+          ).join('');
+
+          dropdownIndex++;
+
+          return `
+            <select
+              id="${elementId}"
+              data-correct-answer="${label}"
+              class="${selectClass}"
+              ${submittedAnswer ? 'disabled' : ''}
+            >
+              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
+              ${options}
+            </select>
+            ${submittedAnswer ? 
+              `<span class="ml-2 text-sm ${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
+                ${submittedAnswer.isCorrect ? 'Correct!' : `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
+              </span>` 
+              : ''}`;
+        } catch (error) {
+          console.error('Error parsing dropdown items:', error);
+          return match;
+        }
+      }
+    );
+
+    return transformedContent;
+  };
+
+  const handleSubmitQuiz = () => {
+    const selects = document.querySelectorAll('select[data-correct-answer]');
+    let score = 0;
+    const total = selects.length;
+    const answers: Record<string, { value: string; isCorrect: boolean; correctAnswer: string }> = {};
+
+    selects.forEach((select) => {
+      const elementId = select.id;
+      const correctAnswer = select.getAttribute('data-correct-answer');
+      const selectedValue = (select as HTMLSelectElement).value;
+      const isCorrect = selectedValue === correctAnswer;
+
+      if (isCorrect) score++;
+
+      answers[elementId] = {
+        value: selectedValue,
+        isCorrect,
+        correctAnswer: correctAnswer || '',
+      };
+    });
+
+    setSubmittedAnswers(answers);
+    setQuizScore({ score, total });
+
+    toast({
+      title: "Quiz Submitted",
+      description: `Your score: ${score}/${total}`,
+    });
+  };
 
   if (isLoading) {
     return (
@@ -85,6 +186,13 @@ export function SharedQuiz() {
           <h1 className="text-2xl font-bold mb-4">{data?.quiz.title}</h1>
           <p className="text-gray-500 mb-4">Taking quiz as: {username}</p>
           
+          {quizScore && (
+            <div className="mb-4 p-4 bg-gray-50 rounded-lg">
+              <h3 className="font-semibold">Quiz Results</h3>
+              <p>Your score: {quizScore.score}/{quizScore.total}</p>
+            </div>
+          )}
+          
           {data?.quiz.pages.map((page) => (
             <div key={page.id} className="mb-8">
               <h2 className="text-xl font-semibold mb-4">{page.title}</h2>
@@ -93,12 +201,24 @@ export function SharedQuiz() {
                   <h3 className="text-lg font-medium mb-2">{section.title}</h3>
                   <div 
                     className="prose max-w-none"
-                    dangerouslySetInnerHTML={{ __html: section.content }} 
+                    dangerouslySetInnerHTML={{ __html: transformContent(section.content) }} 
                   />
                 </div>
               ))}
             </div>
           ))}
+
+          {!quizScore && (
+            <div className="mt-6">
+              <Button
+                onClick={handleSubmitQuiz}
+                className="flex items-center gap-2"
+              >
+                <CheckCircle className="w-4 h-4" />
+                Submit Quiz
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
