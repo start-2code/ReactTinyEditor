@@ -444,7 +444,21 @@ export function Editor() {
       });
       return;
     }
-    sectionCreateMutation.mutate(sectionTitle);
+    sectionCreateMutation.mutate(sectionTitle, {
+      onSuccess: (data) => {
+        if (editorRef.current) {
+          editorRef.current.setContent('');
+        }
+        setContent('');
+        queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
+        setCurrentSection(data.section);
+        setSectionDialogOpen(false);
+        toast({
+          title: "Success",
+          description: "Section created successfully",
+        });
+      }
+    });
   };
 
   const navigateSection = (direction: 'prev' | 'next') => {
