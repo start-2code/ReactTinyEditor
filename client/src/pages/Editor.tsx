@@ -70,7 +70,7 @@ export function Editor() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [quizSubject, setQuizSubject] = useState('');
   const [isGenerateDialogOpen, setGenerateDialogOpen] = useState(false);
-  
+
   const { id } = useParams();
   const [sectionAnswers, setSectionAnswers] = useState<Record<number, {
     value: string;
@@ -113,19 +113,18 @@ export function Editor() {
         setCurrentPage(null);
       }
     }
-  }, [quizData,currentQuizId]);
+  }, [quizData, currentQuizId]);
 
   useEffect(() => {
     if (currentSection?.content) {
       setContent(currentSection.content);
-    } else if (!currentSection )
-    {
+    } else if (!currentSection) {
       setContent('');
       setCurrentQuizId(null);
 
     }
 
-  },[currentSection]);
+  }, [currentSection]);
 
   // Page creation mutation
   const pageCreateMutation = useMutation({
@@ -519,11 +518,11 @@ export function Editor() {
         const content = editorRef.current.getContent();
         await saveMutation.mutateAsync({ content, title: currentSection.title });
       }
-      
+
       if (currentQuizId) {
         await queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
       }
-      
+
       setQuizScore(null);
       setSubmittedAnswers([]);
       setSectionAnswers({});
@@ -632,7 +631,7 @@ export function Editor() {
 
           const elementId = `quiz-select-${dropdownIndex}`;
           // Check both submitted answers and stored section answers
-          const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId) || 
+          const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId) ||
             (currentSection && sectionAnswers[currentSection.id]?.find(a => a.elementId === elementId));
 
           let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
@@ -683,7 +682,7 @@ export function Editor() {
 
     return transformedContent;
   };
-  
+
   const generateQuizContent = async () => {
     if (!quizSubject) {
       toast({
@@ -813,7 +812,7 @@ export function Editor() {
                       <Wand2 className="w-4 h-4" />
                     )}
                     Generate
-                  </Button>               
+                  </Button>
                   <Button
                     onClick={handlePreviewToggle}
                     variant="outline"
@@ -884,17 +883,18 @@ export function Editor() {
                       className="preview-container prose max-w-none"
                       dangerouslySetInnerHTML={{ __html: transformContent(currentSection?.content || '') }}
                     />
-                    {!quizScore && (
-                      <div className="flex justify-end mt-4">
-                        <Button
-                          onClick={handleSubmitQuiz}
-                          className="flex items-center gap-2"
-                        >
-                          <CheckCircle className="w-4 h-4" />
-                          Submit Answers
-                        </Button>
-                      </div>
-                    )}
+                    {!quizScore && currentPage && currentSection &&
+                      currentPage.sections.indexOf(currentSection) === currentPage.sections.length - 1 && (
+                        <div className="flex justify-end mt-4">
+                          <Button
+                            onClick={handleSubmitQuiz}
+                            className="flex items-center gap-2"
+                          >
+                            <CheckCircle className="w-4 h-4" />
+                            Submit Answers
+                          </Button>
+                        </div>
+                      )}
                   </div>
                 </DialogContent>
               </Dialog>
@@ -1002,7 +1002,7 @@ export function Editor() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        
+
         {/* Add Section Dialog */}
         <Dialog open={isSectionDialogOpen} onOpenChange={setSectionDialogOpen}>
           <DialogContent>
