@@ -99,42 +99,23 @@ export function SharedQuiz() {
             `;
           }
 
-          if (quizScore && submittedAnswer) {
-            return `
-              <div class="inline-flex items-center gap-2">
-                <select
-                  id="${elementId}"
-                  data-correct-answer="${label}"
-                  class="${selectClass}"
-                  disabled
-                >
-                  <option value="" disabled>Select...</option>
-                  ${options}
-                </select>
-                <span class="${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
-                  ${submittedAnswer.isCorrect 
-                    ? '✓ Correct!' 
-                    : `✗ Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
-                </span>
-              </div>
-            `;
-          }
-
           return `
-            <select
-              id="${elementId}"
-              data-correct-answer="${label}"
-              class="${selectClass}"
-              onChange={() => {}}  ${submittedAnswer ? 'disabled' : ''}
-            >
-              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
-              ${options}
-            </select>
-            ${submittedAnswer ? 
-              `<span class="ml-2 text-sm ${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
-                ${submittedAnswer.isCorrect ? 'Correct!' : `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
-              </span>` 
-              : ''}`;
+            <div class="inline-flex items-center gap-2">
+              <select
+                id="${elementId}"
+                data-correct-answer="${label}"
+                class="${selectClass}"
+                ${quizScore ? 'disabled' : ''}
+              >
+                <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
+                ${options}
+              </select>
+              ${quizScore && submittedAnswer ? 
+                `<span class="ml-2 text-sm ${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
+                  ${submittedAnswer.isCorrect ? '✓ Correct!' : `✗ Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
+                </span>` 
+                : ''}
+            </div>`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
           return match;
