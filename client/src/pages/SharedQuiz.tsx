@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,7 +36,17 @@ export function SharedQuiz() {
     enabled: !!id,
   });
 
-  const transformContent = (htmlContent: string) => {
+  // Function to calculate section scores
+  const calculateSectionScore = (sectionId: number) => {
+    const sectionData = sectionAnswers[sectionId];
+    if (!sectionData) return { correct: 0, total: 0 };
+
+    const correct = Object.values(sectionData).filter(answer => answer.isCorrect).length;
+    const total = Object.keys(sectionData).length;
+    return { correct, total };
+  };
+
+  const transformContent = (htmlContent: string, sectionId: number) => {
     let dropdownIndex = 0;
     const transformedContent = htmlContent.replace(
       /<dropdown items="(.*?)"(?:\s+randomize="(\d*)")?\s*>(.*?)<\/dropdown>/g,
@@ -51,7 +61,6 @@ export function SharedQuiz() {
           if (!Array.isArray(items)) return match;
 
           const elementId = `quiz-select-${dropdownIndex}`;
-          const sectionId = currentSectionId || 0;
           const submittedAnswer = sectionAnswers[sectionId]?.[elementId];
 
           const allOptions = [...items];
@@ -59,7 +68,8 @@ export function SharedQuiz() {
             allOptions.push(label);
           }
 
-          if (randomize) {
+          // Only randomize if no answers submitted for this section
+          if (randomize && !sectionAnswers[sectionId]) {
             for (let i = allOptions.length - 1; i > 0; i--) {
               const j = Math.floor(Math.random() * (i + 1));
               [allOptions[i], allOptions[j]] = [allOptions[j], allOptions[i]];
@@ -69,52 +79,34 @@ export function SharedQuiz() {
           let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
           selectClass += ' min-w-[160px] max-w-[200px]';
 
+          if (submittedAnswer) {
+            selectClass += submittedAnswer.isCorrect ? ' border-green-500' : ' border-red-500';
+          }
+
           const options = allOptions.map((item: string) =>
             `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
           ).join('');
 
           dropdownIndex++;
 
-          if (quizScore && submittedAnswer) {
-            selectClass += submittedAnswer.isCorrect ? ' border-green-500' : ' border-red-500';
-            const feedbackClass = submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500';
-            
-            return `
-              <div class="inline-flex items-center gap-2">
-                <select
-                  id="${elementId}"
-                  data-correct-answer="${label}"
-                  class="${selectClass}"
-                  disabled
-                >
-                  <option value="" disabled>Select...</option>
-                  ${options}
-                </select>
-                <span class="${feedbackClass}">
-                  ${submittedAnswer.isCorrect 
-                    ? '✓ Correct!' 
-                    : `✗ Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
-                </span>
-              </div>
-            `;
-          }
-
           return `
-            <div class="inline-flex items-center gap-2">
+            <div class="inline-flex items-center gap-2 mb-2">
               <select
                 id="${elementId}"
                 data-correct-answer="${label}"
                 class="${selectClass}"
-                ${quizScore ? 'disabled' : ''}
+                ${submittedAnswer ? 'disabled' : ''}
               >
                 <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
                 ${options}
               </select>
-              ${quizScore && submittedAnswer ? 
-                `<span class="ml-2 text-sm ${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
-                  ${submittedAnswer.isCorrect ? '✓ Correct!' : `✗ Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
-                </span>` 
-                : ''}
+              ${submittedAnswer ? `
+                <span class="ml-2 text-sm ${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
+                  ${submittedAnswer.isCorrect 
+                    ? '✓ Correct!' 
+                    : `✗ Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
+                </span>
+              ` : ''}
             </div>`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
@@ -224,24 +216,38 @@ export function SharedQuiz() {
           <p className="text-gray-500 mb-4">Taking quiz as: {username}</p>
 
           {quizScore && (
-            <div className="mb-4 p-4 bg-gray-50 rounded-lg">
-              <h3 className="font-semibold">Quiz Results</h3>
-              <p>Your score: {quizScore.score}/{quizScore.total}</p>
-            </div>
+            <Card className="mb-6 border-2 border-primary">
+              <CardContent className="pt-6">
+                <h3 className="text-xl font-semibold mb-2">Quiz Results</h3>
+                <div className="text-lg">
+                  Overall Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score/quizScore.total) * 100)}%)
+                </div>
+              </CardContent>
+            </Card>
           )}
 
           {data?.quiz.pages.map((page) => (
             <div key={page.id} className="mb-8">
               <h2 className="text-xl font-semibold mb-4">{page.title}</h2>
-              {page.sections.map((section) => (
-                <div key={section.id} className="mb-4" data-section-id={section.id}>
-                  <h3 className="text-lg font-medium mb-2">{section.title}</h3>
-                  <div 
-                    className="prose max-w-none"
-                    dangerouslySetInnerHTML={{ __html: transformContent(section.content) }} 
-                  />
-                </div>
-              ))}
+              {page.sections.map((section) => {
+                const sectionScore = quizScore ? calculateSectionScore(section.id) : null;
+                return (
+                  <div key={section.id} className="mb-6" data-section-id={section.id}>
+                    <div className="flex justify-between items-center mb-2">
+                      <h3 className="text-lg font-medium">{section.title}</h3>
+                      {sectionScore && (
+                        <span className="text-sm font-medium">
+                          Section Score: {sectionScore.correct}/{sectionScore.total}
+                        </span>
+                      )}
+                    </div>
+                    <div 
+                      className="prose max-w-none"
+                      dangerouslySetInnerHTML={{ __html: transformContent(section.content, section.id) }} 
+                    />
+                  </div>
+                );
+              })}
             </div>
           ))}
 
