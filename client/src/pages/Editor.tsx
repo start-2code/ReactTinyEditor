@@ -73,7 +73,7 @@ export function Editor() {
       setQuizTitle(quizData.quiz.title || '');
       setQuizTitleInput(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
-      
+
 
       // Handle page state updates
       if (quizData.quiz.pages && quizData.quiz.pages.length > 0) {
@@ -104,11 +104,11 @@ export function Editor() {
     {
       setContent('');
       setCurrentQuizId(null);
-      
+
     }
 
   },[currentSection]);
-  
+
   // Page creation mutation
   const pageCreateMutation = useMutation({
     mutationFn: async (title: string) => {
@@ -438,9 +438,13 @@ export function Editor() {
     const currentIndex = sections.findIndex(s => s.id === currentSection.id);
 
     if (direction === 'next' && currentIndex < sections.length - 1) {
-      setCurrentSection(sections[currentIndex + 1]);
+      const nextSection = sections[currentIndex + 1];
+      setCurrentSection(nextSection);
+      setContent(nextSection.content);
     } else if (direction === 'prev' && currentIndex > 0) {
-      setCurrentSection(sections[currentIndex - 1]);
+      const prevSection = sections[currentIndex - 1];
+      setCurrentSection(prevSection);
+      setContent(prevSection.content);
     }
   };
 
@@ -601,7 +605,7 @@ export function Editor() {
 
     return transformedContent;
   };
-  
+
   return (
     <div className="container mx-auto p-4 max-w-5xl">
       <Card className="p-6">
