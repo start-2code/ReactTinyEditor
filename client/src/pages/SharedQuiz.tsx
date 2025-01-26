@@ -42,16 +42,6 @@ export function SharedQuiz() {
   const currentPage = data?.quiz.pages[currentPageIndex];
   const currentSection = currentPage?.sections[currentSectionIndex];
 
-  // Function to calculate section scores
-  const calculateSectionScore = (sectionId: number) => {
-    const sectionData = sectionAnswers[sectionId];
-    if (!sectionData) return { correct: 0, total: 0 };
-
-    const correct = Object.values(sectionData).filter(answer => answer.isCorrect).length;
-    const total = Object.keys(sectionData).length;
-    return { correct, total };
-  };
-
   // Navigation functions
   const navigateSection = (direction: 'prev' | 'next') => {
     if (!currentPage) return;
@@ -61,6 +51,78 @@ export function SharedQuiz() {
     } else if (direction === 'prev' && currentSectionIndex > 0) {
       setCurrentSectionIndex(prev => prev - 1);
     }
+  };
+
+  const collectCurrentSectionAnswers = () => {
+    if (!currentSection) return null;
+
+    const sectionElement = document.querySelector(`[data-section-id="${currentSection.id}"]`);
+    if (!sectionElement) return null;
+
+    const selects = sectionElement.querySelectorAll('select[data-correct-answer]');
+    const answers: Record<string, { value: string; isCorrect: boolean; correctAnswer: string }> = {};
+
+    selects.forEach((select: Element) => {
+      const elementId = select.id;
+      const correctAnswer = select.getAttribute('data-correct-answer') || '';
+      const selectedValue = (select as HTMLSelectElement).value;
+      const isCorrect = selectedValue === correctAnswer;
+
+      answers[elementId] = {
+        value: selectedValue,
+        isCorrect,
+        correctAnswer
+      };
+    });
+
+    return answers;
+  };
+
+  const handleSubmitSection = () => {
+    const answers = collectCurrentSectionAnswers();
+    if (!answers || !currentSection) return;
+
+    // Store answers for the current section
+    setSectionAnswers(prev => ({
+      ...prev,
+      [currentSection.id]: answers
+    }));
+
+    // Navigate to next section if not the last one
+    if (currentSectionIndex < (currentPage?.sections.length || 0) - 1) {
+      navigateSection('next');
+    }
+  };
+
+  const handleSubmitQuiz = () => {
+    const finalAnswers = collectCurrentSectionAnswers();
+    if (!finalAnswers || !currentSection) return;
+
+    // Store answers for the final section
+    const allAnswers = {
+      ...sectionAnswers,
+      [currentSection.id]: finalAnswers
+    };
+
+    // Calculate total score from all sections
+    let totalScore = 0;
+    let totalQuestions = 0;
+
+    Object.values(allAnswers).forEach(sectionData => {
+      Object.values(sectionData).forEach(answer => {
+        if (answer.isCorrect) totalScore++;
+        totalQuestions++;
+      });
+    });
+
+    setQuizScore({ score: totalScore, total: totalQuestions });
+    setSectionAnswers(allAnswers);
+    setShowResults(true);
+
+    toast({
+      title: "Quiz Submitted",
+      description: `Your score: ${totalScore}/${totalQuestions}`,
+    });
   };
 
   const transformContent = (htmlContent: string, sectionId: number) => {
@@ -135,65 +197,6 @@ export function SharedQuiz() {
     return transformedContent;
   };
 
-  const handleSubmitSection = () => {
-    if (!currentSection) return;
-
-    const sectionElement = document.querySelector(`[data-section-id="${currentSection.id}"]`);
-    if (!sectionElement) return;
-
-    const selects = sectionElement.querySelectorAll('select[data-correct-answer]');
-    const answers: Record<string, { value: string; isCorrect: boolean; correctAnswer: string }> = {};
-
-    selects.forEach((select: Element) => {
-      const elementId = select.id;
-      const correctAnswer = select.getAttribute('data-correct-answer') || '';
-      const selectedValue = (select as HTMLSelectElement).value;
-      const isCorrect = selectedValue === correctAnswer;
-
-      answers[elementId] = {
-        value: selectedValue,
-        isCorrect,
-        correctAnswer
-      };
-    });
-
-    // Store answers for the current section
-    setSectionAnswers(prev => ({
-      ...prev,
-      [currentSection.id]: answers
-    }));
-
-    // If this is the last section, calculate total score
-    if (currentSectionIndex === currentPage?.sections.length - 1) {
-      let totalScore = 0;
-      let totalQuestions = 0;
-
-      // Calculate score using all stored section answers
-      Object.values(sectionAnswers).forEach(sectionData => {
-        Object.values(sectionData).forEach(answer => {
-          if (answer.isCorrect) totalScore++;
-          totalQuestions++;
-        });
-      });
-
-      // Include current section's answers in the calculation
-      Object.values(answers).forEach(answer => {
-        if (answer.isCorrect) totalScore++;
-        totalQuestions++;
-      });
-
-      setQuizScore({ score: totalScore, total: totalQuestions });
-      setShowResults(true);
-      toast({
-        title: "Quiz Submitted",
-        description: `Your score: ${totalScore}/${totalQuestions}`,
-      });
-    } else {
-      // Move to next section
-      navigateSection('next');
-    }
-  };
-
   if (isLoading) {
     return (
       <div className="container mx-auto p-4 max-w-5xl flex items-center justify-center min-h-[500px]">
@@ -251,14 +254,18 @@ export function SharedQuiz() {
             <Card className="mb-6 border-2 border-primary">
               <CardContent className="pt-6">
                 <h3 className="text-xl font-semibold mb-2">Quiz Results</h3>
-                <div className="text-lg">
+                <div className="text-lg mb-4">
                   Overall Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score/quizScore.total) * 100)}%)
                 </div>
                 {data?.quiz.pages.map(page => (
                   <div key={page.id} className="mt-4">
                     <h4 className="font-medium">{page.title}</h4>
                     {page.sections.map(section => {
-                      const sectionScore = calculateSectionScore(section.id);
+                      const sectionAnswers = sectionAnswers[section.id] || {};
+                      const sectionScore = {
+                        correct: Object.values(sectionAnswers).filter(a => a.isCorrect).length,
+                        total: Object.values(sectionAnswers).length
+                      };
                       return (
                         <div key={section.id} className="ml-4 text-sm text-gray-600">
                           {section.title}: {sectionScore.correct}/{sectionScore.total}
@@ -271,32 +278,30 @@ export function SharedQuiz() {
             </Card>
           )}
 
-          {currentPage && currentSection && (
+          {currentPage && currentSection && !showResults && (
             <div>
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-semibold">{currentPage.title}</h2>
-                {!showResults && (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => navigateSection('prev')}
-                      disabled={currentSectionIndex <= 0}
-                      className="flex items-center gap-2"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                      Previous Section
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => navigateSection('next')}
-                      disabled={currentSectionIndex >= currentPage.sections.length - 1}
-                      className="flex items-center gap-2"
-                    >
-                      Next Section
-                      <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  </div>
-                )}
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => navigateSection('prev')}
+                    disabled={currentSectionIndex <= 0}
+                    className="flex items-center gap-2"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    Previous Section
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => navigateSection('next')}
+                    disabled={currentSectionIndex >= currentPage.sections.length - 1}
+                    className="flex items-center gap-2"
+                  >
+                    Next Section
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
 
               <div key={currentSection.id} data-section-id={currentSection.id}>
@@ -306,17 +311,17 @@ export function SharedQuiz() {
                   dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content, currentSection.id) }} 
                 />
 
-                {!showResults && (
-                  <div className="flex justify-end mt-4">
-                    <Button
-                      onClick={handleSubmitSection}
-                      className="flex items-center gap-2"
-                    >
-                      <CheckCircle className="w-4 h-4" />
-                      {currentSectionIndex === currentPage.sections.length - 1 ? 'Submit Quiz' : 'Next Section'}
-                    </Button>
-                  </div>
-                )}
+                <div className="flex justify-end mt-4">
+                  <Button
+                    onClick={currentSectionIndex === currentPage.sections.length - 1 
+                      ? handleSubmitQuiz 
+                      : handleSubmitSection}
+                    className="flex items-center gap-2"
+                  >
+                    <CheckCircle className="w-4 h-4" />
+                    {currentSectionIndex === currentPage.sections.length - 1 ? 'Submit Quiz' : 'Next Section'}
+                  </Button>
+                </div>
               </div>
             </div>
           )}
