@@ -104,11 +104,10 @@ export function SharedQuiz() {
   };
 
   const handleSubmitQuiz = () => {
-    //This section needs significant revision to handle section-based answers
     const selects = document.querySelectorAll('select[data-correct-answer]');
     let score = 0;
     const total = selects.length;
-    const answers: Record<string, { value: string; isCorrect: boolean; correctAnswer: string }> = {};
+    const currentAnswers: Record<string, { value: string; isCorrect: boolean; correctAnswer: string }> = {};
 
     selects.forEach((select) => {
       const elementId = select.id;
@@ -118,14 +117,17 @@ export function SharedQuiz() {
 
       if (isCorrect) score++;
 
-      answers[elementId] = {
+      currentAnswers[elementId] = {
         value: selectedValue,
         isCorrect,
         correctAnswer: correctAnswer || '',
       };
     });
 
-    //setSubmittedAnswers(answers);  This line needs to be updated to handle sectionAnswers
+    setSectionAnswers(prev => ({
+      ...prev,
+      [currentSectionId || 0]: currentAnswers
+    }));
     setQuizScore({ score, total });
 
     toast({
