@@ -595,7 +595,7 @@ export function Editor() {
           let feedbackMessage = '';
           let feedbackClass = 'ml-2 text-sm inline-block';
 
-          if (submittedAnswer) {
+          if (submittedAnswer && quizScore) {
             if (submittedAnswer.value === '') {
               selectClass += ' border-yellow-500';
               feedbackMessage = 'Please select an answer';
