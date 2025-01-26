@@ -440,13 +440,24 @@ export function Editor() {
   const navigateSection = (direction: 'prev' | 'next') => {
     if (!currentPage || !currentSection) return;
 
-    // Store current section's answers if any exist
-    if (submittedAnswers.length > 0) {
-      setSectionAnswers(prev => ({
-        ...prev,
-        [currentSection.id]: submittedAnswers
-      }));
-    }
+    // Always store current answers regardless of submission state
+    const selects = document.querySelectorAll('select[data-correct-answer]');
+    const currentAnswers = Array.from(selects).map((select, index) => {
+      const elementId = `quiz-select-${index}`;
+      const correctAnswer = select.getAttribute('data-correct-answer');
+      const selectedValue = (select as HTMLSelectElement).value;
+      return {
+        value: selectedValue,
+        isCorrect: selectedValue === correctAnswer,
+        correctAnswer: correctAnswer || '',
+        elementId,
+      };
+    });
+
+    setSectionAnswers(prev => ({
+      ...prev,
+      [currentSection.id]: currentAnswers
+    }));
 
     const sections = currentPage.sections;
     const currentIndex = sections.findIndex(s => s.id === currentSection.id);
@@ -455,13 +466,11 @@ export function Editor() {
       const nextSection = sections[currentIndex + 1];
       setCurrentSection(nextSection);
       setContent(nextSection.content);
-      // Restore answers for the next section if they exist
       setSubmittedAnswers(sectionAnswers[nextSection.id] || []);
     } else if (direction === 'prev' && currentIndex > 0) {
       const prevSection = sections[currentIndex - 1];
       setCurrentSection(prevSection);
       setContent(prevSection.content);
-      // Restore answers for the previous section if they exist
       setSubmittedAnswers(sectionAnswers[prevSection.id] || []);
     }
   };
