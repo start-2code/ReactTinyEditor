@@ -73,6 +73,10 @@ export function SharedQuiz() {
             `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
           ).join('');
 
+          const options = allOptions.map((item: string) =>
+            `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
+          ).join('');
+
           dropdownIndex++;
 
           if (quizScore && submittedAnswer) {
@@ -98,8 +102,6 @@ export function SharedQuiz() {
               </div>
             `;
           }
-
-          const options = allOptions.map((item: string) =>
             `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
           ).join('');
 
