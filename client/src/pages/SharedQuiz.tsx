@@ -99,16 +99,26 @@ export function SharedQuiz() {
             `;
           }
 
-          return `
-            <select
-              id="${elementId}"
-              data-correct-answer="${label}"
-              class="${selectClass}"
-            >
-              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
-              ${options}
-            </select>
-          `;
+          if (quizScore && submittedAnswer) {
+            return `
+              <div class="inline-flex items-center gap-2">
+                <select
+                  id="${elementId}"
+                  data-correct-answer="${label}"
+                  class="${selectClass}"
+                  disabled
+                >
+                  <option value="" disabled>Select...</option>
+                  ${options}
+                </select>
+                <span class="${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
+                  ${submittedAnswer.isCorrect 
+                    ? '✓ Correct!' 
+                    : `✗ Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
+                </span>
+              </div>
+            `;
+          }
 
           return `
             <select
