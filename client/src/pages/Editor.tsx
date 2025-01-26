@@ -349,7 +349,11 @@ export function Editor() {
                 <div className="flex gap-2">
                   <Button
                     variant={currentPage?.id === page.id ? "default" : "outline"}
-                    onClick={() => setCurrentPage(page)}
+                    onClick={() => {
+                      setCurrentPage(page);
+                      setCurrentSection(null);
+                      setContent('');
+                    }}
                   >
                     {currentPage?.id === page.id ? 'Selected' : 'Select Page'}
                   </Button>
