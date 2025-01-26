@@ -75,7 +75,7 @@ export function SharedQuiz() {
             const feedbackMessage = submittedAnswer.isCorrect 
               ? 'Correct!' 
               : `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
-            
+
             return `
               <span class="quiz-answer-container inline-flex items-center gap-2">
                 <select
@@ -133,7 +133,7 @@ export function SharedQuiz() {
       page.sections.forEach(section => {
         const sectionAnswers: Record<string, { value: string; isCorrect: boolean; correctAnswer: string }> = {};
         const sectionElement = document.querySelector(`[data-section-id="${section.id}"]`);
-        
+
         if (sectionElement) {
           const selects = sectionElement.querySelectorAll('select[data-correct-answer]');
           selects.forEach((select: Element) => {
@@ -156,35 +156,6 @@ export function SharedQuiz() {
             newSectionAnswers[section.id] = sectionAnswers;
           }
         }
-      });
-    });
-
-    setSectionAnswers(newSectionAnswers);
-    setQuizScore({ score: totalScore, total: totalQuestions });
-      page.sections.forEach(section => {
-        const sectionContainer = document.querySelector(`[data-section-id="${section.id}"]`);
-        if (!sectionContainer) return;
-
-        const selects = sectionContainer.querySelectorAll('select[data-correct-answer]');
-        const sectionAnswers: Record<string, { value: string; isCorrect: boolean; correctAnswer: string }> = {};
-
-        selects.forEach((select) => {
-          const elementId = select.id;
-          const correctAnswer = select.getAttribute('data-correct-answer');
-          const selectedValue = (select as HTMLSelectElement).value;
-          const isCorrect = selectedValue === correctAnswer;
-
-          if (isCorrect) totalScore++;
-          totalQuestions++;
-
-          sectionAnswers[elementId] = {
-            value: selectedValue,
-            isCorrect,
-            correctAnswer: correctAnswer || '',
-          };
-        });
-
-        newSectionAnswers[section.id] = sectionAnswers;
       });
     });
 
