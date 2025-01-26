@@ -511,25 +511,24 @@ export function Editor() {
     }
   };
 
+  const [isPreviewDialogOpen, setPreviewDialogOpen] = useState(false);
+
   const handlePreviewToggle = async () => {
-    if (!isPreview) {
-      // Save content before entering preview mode
+    if (!isPreviewDialogOpen) {
       if (currentSection && editorRef.current?.isDirty()) {
         const content = editorRef.current.getContent();
         await saveMutation.mutateAsync({ content, title: currentSection.title });
       }
       
-      // Refresh quiz data from database
       if (currentQuizId) {
         await queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
       }
       
-      // Clear all answers when entering preview mode
       setQuizScore(null);
       setSubmittedAnswers([]);
       setSectionAnswers({});
     }
-    setIsPreview(!isPreview);
+    setPreviewDialogOpen(!isPreviewDialogOpen);
   };
 
   const handleSubmitQuiz = () => {
@@ -820,27 +819,87 @@ export function Editor() {
                     variant="outline"
                     className="flex items-center gap-2"
                   >
-                    {isPreview ? <Edit2 className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    {isPreview ? 'Edit' : 'Preview'}
+                    <Eye className="w-4 h-4" />
+                    Preview
                   </Button>
-                  {!isPreview && (
-                    <Button
-                      onClick={handleSaveQuiz}
-                      className="flex items-center gap-2"
-                      disabled={!isEditorReady || saveMutation.isPending}
-                    >
-                      {saveMutation.isPending ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Save className="w-4 h-4" />
-                      )}
-                      Save
-                    </Button>
-                  )}
+                  <Button
+                    onClick={handleSaveQuiz}
+                    className="flex items-center gap-2"
+                    disabled={!isEditorReady || saveMutation.isPending}
+                  >
+                    {saveMutation.isPending ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Save className="w-4 h-4" />
+                    )}
+                    Save
+                  </Button>
                 </div>
               </div>
 
-              {isPreview ? (
+              <Dialog open={isPreviewDialogOpen} onOpenChange={setPreviewDialogOpen}>
+                <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>Preview Quiz</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <Button
+                        variant="outline"
+                        onClick={() => navigateSection('prev')}
+                        disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection) <= 0}
+                      >
+                        <ChevronLeft className="w-4 h-4 mr-2" />
+                        Previous Section
+                      </Button>
+                      {quizScore && (
+                        <div className="text-center">
+                          <div className="text-sm text-gray-600">
+                            {currentSection && (
+                              <>
+                                Section Score: {quizScore.sectionScores[currentSection.id] || 0}
+                                <br />
+                              </>
+                            )}
+                            {currentPage && (
+                              <>
+                                Page Score: {quizScore.pageScores[currentPage.id] || 0}
+                                <br />
+                              </>
+                            )}
+                            Total Score: {quizScore.score}/{quizScore.total}
+                          </div>
+                        </div>
+                      )}
+                      <Button
+                        variant="outline"
+                        onClick={() => navigateSection('next')}
+                        disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection) >= currentPage.sections.length - 1}
+                      >
+                        Next Section
+                        <ChevronRight className="w-4 h-4 ml-2" />
+                      </Button>
+                    </div>
+                    <div
+                      className="preview-container prose max-w-none"
+                      dangerouslySetInnerHTML={{ __html: transformContent(currentSection?.content || '') }}
+                    />
+                    {!quizScore && (
+                      <div className="flex justify-end mt-4">
+                        <Button
+                          onClick={handleSubmitQuiz}
+                          className="flex items-center gap-2"
+                        >
+                          <CheckCircle className="w-4 h-4" />
+                          Submit Answers
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </DialogContent>
+              </Dialog>
+
+              {/* Editor */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between mb-4">
                     <Button
