@@ -81,6 +81,18 @@ export function SharedQuiz() {
 
           if (submittedAnswer) {
             selectClass += submittedAnswer.isCorrect ? ' border-green-500' : ' border-red-500';
+            // After submission, just show the answer with feedback
+            return `
+              <span class="inline-flex items-center gap-2">
+                <span class="${submittedAnswer.isCorrect ? 'text-green-600' : 'text-red-600'} font-medium">
+                  ${submittedAnswer.value}
+                </span>
+                <span class="text-sm ${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
+                  ${submittedAnswer.isCorrect 
+                    ? '✓ Correct!' 
+                    : `✗ Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
+                </span>
+              </span>`;
           }
 
           const options = allOptions.map((item: string) =>
@@ -100,13 +112,6 @@ export function SharedQuiz() {
                 <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
                 ${options}
               </select>
-              ${submittedAnswer ? `
-                <span class="ml-2 text-sm ${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
-                  ${submittedAnswer.isCorrect 
-                    ? '✓ Correct!' 
-                    : `✗ Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
-                </span>
-              ` : ''}
             </div>`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
