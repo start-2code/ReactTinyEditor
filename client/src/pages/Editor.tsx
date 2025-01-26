@@ -622,7 +622,7 @@ export function Editor() {
               id="${elementId}"
               data-correct-answer="${label}"
               class="${selectClass}"
-              ${submittedAnswer ? 'disabled' : ''}
+              ${quizScore && submittedAnswer ? 'disabled' : ''}
             >
               <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
               ${options}
