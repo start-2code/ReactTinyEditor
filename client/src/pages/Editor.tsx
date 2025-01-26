@@ -585,7 +585,9 @@ export function Editor() {
           }
 
           const elementId = `quiz-select-${dropdownIndex}`;
-          const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId);
+          // Check both submitted answers and stored section answers
+          const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId) || 
+            (currentSection && sectionAnswers[currentSection.id]?.find(a => a.elementId === elementId));
 
           let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
           selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
