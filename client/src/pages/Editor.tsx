@@ -900,61 +900,31 @@ export function Editor() {
               </Dialog>
 
               {/* Editor */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between mb-4">
-                    <Button
-                      variant="outline"
-                      onClick={() => navigateSection('prev')}
-                      disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection) <= 0}
-                    >
-                      <ChevronLeft className="w-4 h-4 mr-2" />
-                      Previous Section
-                    </Button>
-                    {quizScore && (
-                      <div className="text-center">
-                        <div className="text-sm text-gray-600">
-                          {currentSection && (
-                            <>
-                              Section Score: {quizScore.sectionScores[currentSection.id] || 0}
-                              <br />
-                            </>
-                          )}
-                          {currentPage && (
-                            <>
-                              Page Score: {quizScore.pageScores[currentPage.id] || 0}
-                              <br />
-                            </>
-                          )}
-                          Total Score: {quizScore.score}/{quizScore.total}
-                        </div>
-                      </div>
-                    )}
-                    <Button
-                      variant="outline"
-                      onClick={() => navigateSection('next')}
-                      disabled={!currentPage?.sections || currentPage.sections.indexOf(currentSection) >= currentPage.sections.length - 1}
-                    >
-                      Next Section
-                      <ChevronRight className="w-4 h-4 ml-2" />
-                    </Button>
-                  </div>
-                  <div
-                    className="preview-container prose max-w-none"
-                    dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content) }}
-                  />
-                  {!quizScore && (
-                    <div className="flex justify-end mt-4">
-                      <Button
-                        onClick={handleSubmitQuiz}
-                        className="flex items-center gap-2"
-                      >
-                        <CheckCircle className="w-4 h-4" />
-                        Submit Answers
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ) : (
+              {!isPreviewDialogOpen ? (
+                <TinyMCEEditor
+                  onInit={(evt, editor) => {
+                    editorRef.current = editor;
+                    setIsEditorReady(true);
+                  }}
+                  value={content}
+                  onEditorChange={(newContent) => {
+                    setContent(newContent);
+                  }}
+                  init={{
+                    base_url: '/tinymce',
+                    height: 500,
+                    plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
+                    toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
+                    toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
+                    content_css: "/tinymce/css/tinymce.css",
+                    extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
+                    menubar: false,
+                    content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
+                    skin: "oxide",
+                    promotion: false,
+                  }}
+                />
+              ) : null }
                 <TinyMCEEditor
                   onInit={(evt, editor) => {
                     editorRef.current = editor;
