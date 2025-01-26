@@ -63,12 +63,13 @@ export function SharedQuiz() {
           }
 
           const elementId = `quiz-select-${dropdownIndex}`;
-          const submittedAnswer = sectionAnswers[currentSectionId || 0] ? sectionAnswers[currentSectionId || 0][elementId] : undefined;
+          const sectionId = Number(id); // Use the quiz ID since we're showing all sections
+          const submittedAnswer = sectionAnswers[sectionId]?.[elementId];
 
           let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
           selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
 
-          if (submittedAnswer) {
+          if (quizScore && submittedAnswer) {
             selectClass += submittedAnswer.isCorrect ? ' border-green-500' : ' border-red-500';
           }
 
@@ -106,6 +107,7 @@ export function SharedQuiz() {
   const handleSubmitQuiz = () => {
     let totalScore = 0;
     let totalQuestions = 0;
+    const quizId = Number(id);
     const newSectionAnswers: Record<number, Record<string, { value: string; isCorrect: boolean; correctAnswer: string }>> = {};
 
     data?.quiz.pages.forEach(page => {
