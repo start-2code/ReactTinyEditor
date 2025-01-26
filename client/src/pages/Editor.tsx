@@ -895,7 +895,10 @@ export function Editor() {
                     editorRef.current = editor;
                     setIsEditorReady(true);
                   }}
-                  initialValue={content}
+                  value={content}
+                  onEditorChange={(newContent) => {
+                    setContent(newContent);
+                  }}
                   init={{
                     base_url: '/tinymce',
                     height: 500,
