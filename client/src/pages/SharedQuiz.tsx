@@ -71,6 +71,25 @@ export function SharedQuiz() {
 
           if (quizScore && submittedAnswer) {
             selectClass += submittedAnswer.isCorrect ? ' border-green-500' : ' border-red-500';
+            const feedbackClass = submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500';
+            const feedbackMessage = submittedAnswer.isCorrect 
+              ? 'Correct!' 
+              : `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
+            
+            return `
+              <span class="quiz-answer-container inline-flex items-center gap-2">
+                <select
+                  id="${elementId}"
+                  data-correct-answer="${label}"
+                  class="${selectClass}"
+                  disabled
+                >
+                  <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
+                  ${options}
+                </select>
+                <span class="ml-2 ${feedbackClass}">${feedbackMessage}</span>
+              </span>
+            `;
           }
 
           const options = allOptions.map((item: string) =>
@@ -111,6 +130,37 @@ export function SharedQuiz() {
     const newSectionAnswers: Record<number, Record<string, { value: string; isCorrect: boolean; correctAnswer: string }>> = {};
 
     data?.quiz.pages.forEach(page => {
+      page.sections.forEach(section => {
+        const sectionAnswers: Record<string, { value: string; isCorrect: boolean; correctAnswer: string }> = {};
+        const sectionElement = document.querySelector(`[data-section-id="${section.id}"]`);
+        
+        if (sectionElement) {
+          const selects = sectionElement.querySelectorAll('select[data-correct-answer]');
+          selects.forEach((select: Element) => {
+            const elementId = select.id;
+            const correctAnswer = select.getAttribute('data-correct-answer') || '';
+            const selectedValue = (select as HTMLSelectElement).value;
+            const isCorrect = selectedValue === correctAnswer;
+
+            if (selectedValue && isCorrect) totalScore++;
+            if (selectedValue) totalQuestions++;
+
+            sectionAnswers[elementId] = {
+              value: selectedValue,
+              isCorrect,
+              correctAnswer
+            };
+          });
+
+          if (Object.keys(sectionAnswers).length > 0) {
+            newSectionAnswers[section.id] = sectionAnswers;
+          }
+        }
+      });
+    });
+
+    setSectionAnswers(newSectionAnswers);
+    setQuizScore({ score: totalScore, total: totalQuestions });
       page.sections.forEach(section => {
         const sectionContainer = document.querySelector(`[data-section-id="${section.id}"]`);
         if (!sectionContainer) return;
