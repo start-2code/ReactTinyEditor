@@ -22,12 +22,22 @@ interface Quiz {
   }>;
 }
 
+interface Answer {
+  value: string;
+  isCorrect: boolean;
+  correctAnswer: string;
+}
+
+interface SectionAnswers {
+  [key: string]: Answer;
+}
+
 export function SharedQuiz() {
   const { id } = useParams();
   const [username, setUsername] = useState("");
   const [isStarted, setIsStarted] = useState(false);
   const [quizScore, setQuizScore] = useState<{ score: number; total: number } | null>(null);
-  const [sectionAnswers, setSectionAnswers] = useState<Record<number, Record<string, { value: string; isCorrect: boolean; correctAnswer: string }>>>({});
+  const [sectionAnswers, setSectionAnswers] = useState<Record<number, SectionAnswers>>({});
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [showResults, setShowResults] = useState(false);
@@ -60,7 +70,7 @@ export function SharedQuiz() {
     if (!sectionElement) return null;
 
     const selects = sectionElement.querySelectorAll('select[data-correct-answer]');
-    const answers: Record<string, { value: string; isCorrect: boolean; correctAnswer: string }> = {};
+    const answers: SectionAnswers = {};
 
     selects.forEach((select: Element) => {
       const elementId = select.id;
@@ -140,7 +150,8 @@ export function SharedQuiz() {
           if (!Array.isArray(items)) return match;
 
           const elementId = `quiz-select-${dropdownIndex}`;
-          const submittedAnswer = sectionAnswers[sectionId]?.[elementId];
+          const currentSectionAnswers = sectionAnswers[sectionId] || {};
+          const submittedAnswer = currentSectionAnswers[elementId];
 
           const allOptions = [...items];
           if (!allOptions.includes(label)) {
@@ -148,7 +159,7 @@ export function SharedQuiz() {
           }
 
           // Only randomize if no answers submitted for this section
-          if (randomize && !sectionAnswers[sectionId]) {
+          if (randomize && !submittedAnswer) {
             for (let i = allOptions.length - 1; i > 0; i--) {
               const j = Math.floor(Math.random() * (i + 1));
               [allOptions[i], allOptions[j]] = [allOptions[j], allOptions[i]];
@@ -179,7 +190,7 @@ export function SharedQuiz() {
                 <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
                 ${options}
               </select>
-              ${submittedAnswer ? `
+              ${submittedAnswer && showResults ? `
                 <span class="ml-2 text-sm ${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
                   ${submittedAnswer.isCorrect 
                     ? '✓ Correct!' 
@@ -261,10 +272,10 @@ export function SharedQuiz() {
                   <div key={page.id} className="mt-4">
                     <h4 className="font-medium">{page.title}</h4>
                     {page.sections.map(section => {
-                      const sectionAnswers = sectionAnswers[section.id] || {};
+                      const currentSectionAnswers = sectionAnswers[section.id] || {};
                       const sectionScore = {
-                        correct: Object.values(sectionAnswers).filter(a => a.isCorrect).length,
-                        total: Object.values(sectionAnswers).length
+                        correct: Object.values(currentSectionAnswers).filter(a => a.isCorrect).length,
+                        total: Object.values(currentSectionAnswers).length
                       };
                       return (
                         <div key={section.id} className="ml-4 text-sm text-gray-600">
