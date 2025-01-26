@@ -518,6 +518,12 @@ export function Editor() {
         const content = editorRef.current.getContent();
         await saveMutation.mutateAsync({ content, title: currentSection.title });
       }
+      
+      // Refresh quiz data from database
+      if (currentQuizId) {
+        await queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
+      }
+      
       // Clear all answers when entering preview mode
       setQuizScore(null);
       setSubmittedAnswers([]);
