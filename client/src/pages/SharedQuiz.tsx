@@ -30,6 +30,7 @@ export function SharedQuiz() {
   const [sectionAnswers, setSectionAnswers] = useState<Record<number, Record<string, { value: string; isCorrect: boolean; correctAnswer: string }>>>({});
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
+  const [showResults, setShowResults] = useState(false);
   const { toast } = useToast();
 
   const { data, isLoading, error } = useQuery<{ quiz: Quiz }>({
@@ -167,17 +168,22 @@ export function SharedQuiz() {
       let totalScore = 0;
       let totalQuestions = 0;
 
-      data?.quiz.pages.forEach(page => {
-        page.sections.forEach(section => {
-          const sectionAnswers = answers;
-          Object.values(sectionAnswers).forEach(answer => {
-            if (answer.isCorrect) totalScore++;
-            totalQuestions++;
-          });
+      // Calculate score using all stored section answers
+      Object.values(sectionAnswers).forEach(sectionData => {
+        Object.values(sectionData).forEach(answer => {
+          if (answer.isCorrect) totalScore++;
+          totalQuestions++;
         });
       });
 
+      // Include current section's answers in the calculation
+      Object.values(answers).forEach(answer => {
+        if (answer.isCorrect) totalScore++;
+        totalQuestions++;
+      });
+
       setQuizScore({ score: totalScore, total: totalQuestions });
+      setShowResults(true);
       toast({
         title: "Quiz Submitted",
         description: `Your score: ${totalScore}/${totalQuestions}`,
@@ -241,13 +247,26 @@ export function SharedQuiz() {
           <h1 className="text-2xl font-bold mb-4">{data?.quiz.title}</h1>
           <p className="text-gray-500 mb-4">Taking quiz as: {username}</p>
 
-          {quizScore && (
+          {showResults && quizScore && (
             <Card className="mb-6 border-2 border-primary">
               <CardContent className="pt-6">
                 <h3 className="text-xl font-semibold mb-2">Quiz Results</h3>
                 <div className="text-lg">
                   Overall Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score/quizScore.total) * 100)}%)
                 </div>
+                {data?.quiz.pages.map(page => (
+                  <div key={page.id} className="mt-4">
+                    <h4 className="font-medium">{page.title}</h4>
+                    {page.sections.map(section => {
+                      const sectionScore = calculateSectionScore(section.id);
+                      return (
+                        <div key={section.id} className="ml-4 text-sm text-gray-600">
+                          {section.title}: {sectionScore.correct}/{sectionScore.total}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </CardContent>
             </Card>
           )}
@@ -256,7 +275,7 @@ export function SharedQuiz() {
             <div>
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-semibold">{currentPage.title}</h2>
-                {!quizScore && (
+                {!showResults && (
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
@@ -281,20 +300,13 @@ export function SharedQuiz() {
               </div>
 
               <div key={currentSection.id} data-section-id={currentSection.id}>
-                <div className="flex justify-between items-center mb-2">
-                  <h3 className="text-lg font-medium">{currentSection.title}</h3>
-                  {quizScore && (
-                    <span className="text-sm font-medium">
-                      Section Score: {calculateSectionScore(currentSection.id).correct}/{calculateSectionScore(currentSection.id).total}
-                    </span>
-                  )}
-                </div>
+                <h3 className="text-lg font-medium mb-2">{currentSection.title}</h3>
                 <div 
                   className="prose max-w-none mb-4"
                   dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content, currentSection.id) }} 
                 />
 
-                {!quizScore && (
+                {!showResults && (
                   <div className="flex justify-end mt-4">
                     <Button
                       onClick={handleSubmitSection}
