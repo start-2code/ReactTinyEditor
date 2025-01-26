@@ -511,14 +511,19 @@ export function Editor() {
     }
   };
 
-  const handlePreviewToggle = () => {
-    setIsPreview(!isPreview);
+  const handlePreviewToggle = async () => {
     if (!isPreview) {
+      // Save content before entering preview mode
+      if (currentSection && editorRef.current?.isDirty()) {
+        const content = editorRef.current.getContent();
+        await saveMutation.mutateAsync({ content, title: currentSection.title });
+      }
       // Clear all answers when entering preview mode
       setQuizScore(null);
       setSubmittedAnswers([]);
       setSectionAnswers({});
     }
+    setIsPreview(!isPreview);
   };
 
   const handleSubmitQuiz = () => {
