@@ -42,6 +42,7 @@ interface QuizResponse {
 
 export function Editor() {
   const queryClient = useQueryClient();
+  const [content, setContent] = useState('');
   const [currentPage, setCurrentPage] = useState<Page | null>(null);
   const [currentSection, setCurrentSection] = useState<Section | null>(null);
   const [isPreview, setIsPreview] = useState(false);
@@ -72,6 +73,7 @@ export function Editor() {
       setQuizTitle(quizData.quiz.title || '');
       setQuizTitleInput(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
+      
 
       // Handle page state updates
       if (quizData.quiz.pages && quizData.quiz.pages.length > 0) {
@@ -92,9 +94,21 @@ export function Editor() {
         // No pages in the quiz
         setCurrentPage(null);
       }
-    }
-  }, [quizData]);
+    } 
+  }, [quizData,currentQuizId]);
 
+  useEffect(() => {
+    if (currentSection?.content) {
+      setContent(currentSection.content);
+    } else if (!currentSection )
+    {
+      setContent('');
+      setCurrentQuizId(null);
+      
+    }
+
+  },[currentSection]);
+  
   // Page creation mutation
   const pageCreateMutation = useMutation({
     mutationFn: async (title: string) => {
@@ -500,6 +514,94 @@ export function Editor() {
     );
   }
 
+  const transformContent = (htmlContent: string) => {
+    let transformedContent = htmlContent.replace(
+      /<cloze>(.*?)<\/cloze>/g,
+      (_match, text) => `<input type="text" class="border border-gray-300 rounded px-2 py-1 mx-1" placeholder="${text}" />`
+    );
+
+    let dropdownIndex = 0;
+    transformedContent = transformedContent.replace(
+      /<dropdown items="(.*?)"(?:\s+randomize="(\d*)")?\s*>(.*?)<\/dropdown>/g,
+      (match, itemsStr, randomize, label) => {
+        try {
+          const decodedItemsStr = itemsStr
+            .replace(/&quot;/g, '"')
+            .replace(/&apos;/g, "'")
+            .replace(/&amp;/g, '&');
+
+          const items = JSON.parse(decodedItemsStr);
+          if (!Array.isArray(items)) return match;
+
+          const allOptions = [...items];
+          if (!allOptions.includes(label)) {
+            allOptions.push(label);
+          }
+
+          if (randomize) {
+            for (let i = allOptions.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [allOptions[i], allOptions[j]] = [allOptions[j], allOptions[i]];
+            }
+          }
+
+          const elementId = `quiz-select-${dropdownIndex}`;
+          const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId);
+
+          // Base classes for consistent styling
+          let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
+
+          // Width adjustment based on content
+          selectClass += submittedAnswer?.value
+            ? ' w-fit' // Let the width fit the content naturally
+            : ' min-w-[160px] max-w-[200px]'; // Reasonable constraints for empty state
+
+          let feedbackMessage = '';
+          let feedbackClass = 'ml-2 text-sm inline-block';
+
+          if (submittedAnswer) {
+            if (submittedAnswer.value === '') {
+              selectClass += ' border-yellow-500';
+              feedbackMessage = 'Please select an answer';
+              feedbackClass += ' text-yellow-500';
+            } else if (submittedAnswer.isCorrect) {
+              selectClass += ' border-green-500';
+              feedbackMessage = 'Correct!';
+              feedbackClass += ' text-green-500';
+            } else {
+              selectClass += ' border-red-500';
+              feedbackMessage = `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
+              feedbackClass += ' text-red-500';
+            }
+          }
+
+          const options = allOptions.map((item: string) =>
+            `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
+          ).join('');
+
+          dropdownIndex++;
+
+          return `
+            <select
+              id="${elementId}"
+              data-correct-answer="${label}"
+              class="${selectClass}"
+              ${submittedAnswer ? 'disabled' : ''}
+            >
+              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
+              ${options}
+            </select>
+            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
+        } catch (error) {
+          console.error('Error parsing dropdown items:', error);
+          return match;
+        }
+      }
+    );
+
+    return transformedContent;
+  };
+  
   return (
     <div className="container mx-auto p-4 max-w-5xl">
       <Card className="p-6">
@@ -665,7 +767,7 @@ export function Editor() {
                   </div>
                   <div
                     className="preview-container prose max-w-none"
-                    dangerouslySetInnerHTML={{ __html: currentSection.content }}
+                    dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content)  }}
                   />
                   {!quizScore && (
                     <div className="flex justify-end mt-4">
@@ -680,72 +782,26 @@ export function Editor() {
                   )}
                 </div>
               ) : (
-                <TinyMCEEditor
-                  onInit={(evt, editor) => {
-                    editorRef.current = editor;
-                    setIsEditorReady(true);
-                  }}
-                  initialValue={currentSection.content}
-                  init={{
-                    base_url: '/tinymce',
-                    height: 500,
-                    plugins: [
-                      'link', 'lists', 'image', 'media', 'table', 'code', 'fullscreen',
-                      'searchreplace', 'accordion', 'pagebreak', 'codesample',
-                      'quiz', 'dropdown', 'wordlist', 'makegap'
-                    ].join(' '),
-                    toolbar1: 'undo redo | styles | bold italic underline | alignleft aligncenter alignright | bullist numlist | link image',
-                    toolbar2: 'quiz dropdown wordlist makegap | fullscreen code',
-                    extended_valid_elements: 'quiz[*],dropdown[*],wordlist[*],gap[*]',
-                    content_css: [
-                      '/tinymce/css/quiz.css',
-                      '/tinymce/css/content.css'
-                    ],
-                    setup: (editor) => {
-                      // Add custom buttons for quiz elements
-                      editor.ui.registry.addButton('quiz', {
-                        text: 'Add Quiz',
-                        onAction: () => {
-                          editor.insertContent(`
-                            <div class="quiz-question">
-                              <p>Question: </p>
-                              <select class="quiz-select" data-correct-answer="option1">
-                                <option value="">Select answer...</option>
-                                <option value="option1">Option 1</option>
-                                <option value="option2">Option 2</option>
-                                <option value="option3">Option 3</option>
-                              </select>
-                            </div>
-                          `);
-                        }
-                      });
-
-                      editor.ui.registry.addButton('dropdown', {
-                        text: 'Add Dropdown',
-                        onAction: () => {
-                          editor.insertContent(`
-                            <select class="quiz-dropdown">
-                              <option value="">Choose...</option>
-                              <option value="1">Choice 1</option>
-                              <option value="2">Choice 2</option>
-                            </select>
-                          `);
-                        }
-                      });
-                    },
-                    content_style: `
-                      .quiz-question { margin: 1em 0; padding: 1em; border: 1px solid #ddd; border-radius: 4px; }
-                      .quiz-select, .quiz-dropdown { 
-                        display: block; 
-                        width: 100%; 
-                        padding: 0.5em; 
-                        margin-top: 0.5em; 
-                        border: 1px solid #ddd; 
-                        border-radius: 4px; 
-                      }
-                    `
-                  }}
-                />
+            <TinyMCEEditor
+              onInit={(evt, editor) => {
+                editorRef.current = editor;
+                setIsEditorReady(true);
+              }}
+              initialValue={content}
+              init={{
+                base_url: '/tinymce',
+                height: 500,
+                plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
+                toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
+                toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
+                content_css: "/tinymce/css/tinymce.css",
+                extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
+                menubar: false,
+                content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
+                skin: "oxide",
+                promotion: false,
+              }}
+            />
               )}
             </CardContent>
           </Card>
