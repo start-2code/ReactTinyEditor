@@ -150,8 +150,8 @@ export function SharedQuiz() {
           if (!Array.isArray(items)) return match;
 
           const elementId = `quiz-select-${dropdownIndex}`;
-          const currentSectionAnswers = sectionAnswers[sectionId] || {};
-          const submittedAnswer = currentSectionAnswers[elementId];
+          const currentAnswers = sectionAnswers[sectionId] || {};
+          const submittedAnswer = currentAnswers[elementId];
 
           const allOptions = [...items];
           if (!allOptions.includes(label)) {
@@ -169,7 +169,7 @@ export function SharedQuiz() {
           let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
           selectClass += ' min-w-[160px] max-w-[200px]';
 
-          if (submittedAnswer) {
+          if (showResults && submittedAnswer) {
             selectClass += submittedAnswer.isCorrect ? ' border-green-500' : ' border-red-500';
           }
 
@@ -185,12 +185,12 @@ export function SharedQuiz() {
                 id="${elementId}"
                 data-correct-answer="${label}"
                 class="${selectClass}"
-                ${submittedAnswer ? 'disabled' : ''}
+                ${showResults ? 'disabled' : ''}
               >
                 <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
                 ${options}
               </select>
-              ${submittedAnswer && showResults ? `
+              ${showResults && submittedAnswer ? `
                 <span class="ml-2 text-sm ${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
                   ${submittedAnswer.isCorrect 
                     ? '✓ Correct!' 
@@ -278,8 +278,15 @@ export function SharedQuiz() {
                         total: Object.values(currentSectionAnswers).length
                       };
                       return (
-                        <div key={section.id} className="ml-4 text-sm text-gray-600">
-                          {section.title}: {sectionScore.correct}/{sectionScore.total}
+                        <div key={section.id} className="mb-6">
+                          <div className="ml-4 text-sm text-gray-600 mb-2">
+                            {section.title}: {sectionScore.correct}/{sectionScore.total}
+                          </div>
+                          <div 
+                            className="ml-4 prose max-w-none"
+                            data-section-id={section.id}
+                            dangerouslySetInnerHTML={{ __html: transformContent(section.content, section.id) }} 
+                          />
                         </div>
                       );
                     })}
