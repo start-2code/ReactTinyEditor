@@ -207,8 +207,7 @@ export function registerRoutes(app: Express): Server {
     } catch (error) {
       console.error('Error creating section:', error);
       res.status(500).json({ message: 'Failed to create section' });
-
-  }
+    }
   });
 
   // Get quiz for sharing (without answers)
@@ -327,6 +326,24 @@ export function registerRoutes(app: Express): Server {
     } catch (error) {
       console.error('Error generating content:', error);
       res.status(500).json({ message: 'Failed to generate content' });
+    }
+  });
+
+  // Delete section
+  app.delete('/api/sections/:id', async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+
+      if (isNaN(id)) {
+        return res.status(400).json({ message: 'Invalid section ID' });
+      }
+
+      await db.delete(sections).where(eq(sections.id, id));
+
+      res.json({ message: 'Section deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting section:', error);
+      res.status(500).json({ message: 'Failed to delete section' });
     }
   });
 

@@ -60,20 +60,46 @@ app.use((req, res, next) => {
       serveStatic(app);
     }
 
-    // Always serve on port 5000
-    const PORT = 5000;
-
-    server.listen(PORT, "0.0.0.0", () => {
-      log(`Server started successfully on port ${PORT}`);
-    }).on('error', (error: any) => {
-      if (error.code === 'EADDRINUSE') {
-        log(`Fatal error: Port ${PORT} is already in use. Please ensure no other instances are running.`);
-        process.exit(1);
-      } else {
-        log(`Fatal error starting server: ${error}`);
-        process.exit(1);
+    // Try different ports if the default one is in use
+    const tryPort = async (port: number): Promise<number> => {
+      try {
+        await new Promise<void>((resolve, reject) => {
+          server.listen(port, "0.0.0.0")
+            .once('listening', () => {
+              log(`Server started successfully on port ${port}`);
+              resolve();
+            })
+            .once('error', (err: any) => {
+              if (err.code === 'EADDRINUSE') {
+                log(`Port ${port} is in use, trying next port`);
+                server.close();
+                resolve();
+              } else {
+                reject(err);
+              }
+            });
+        });
+        return port;
+      } catch (error) {
+        if (port < 5010) {
+          return tryPort(port + 1);
+        }
+        throw error;
       }
+    };
+
+    // Start with port 5000 and try up to 5010 if needed
+    const finalPort = await tryPort(5000);
+
+    // Set up graceful shutdown
+    process.on('SIGTERM', () => {
+      log('SIGTERM received. Shutting down gracefully...');
+      server.close(() => {
+        log('Server closed');
+        process.exit(0);
+      });
     });
+
   } catch (error) {
     log(`Fatal error starting server: ${error}`);
     process.exit(1);

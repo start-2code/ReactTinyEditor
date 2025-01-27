@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, CheckCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2, CheckCircle, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface Quiz {
@@ -48,11 +48,9 @@ export function SharedQuiz() {
     enabled: !!id,
   });
 
-  // Get current page and section
   const currentPage = data?.quiz.pages[currentPageIndex];
   const currentSection = currentPage?.sections[currentSectionIndex];
 
-  // Navigation functions
   const navigateSection = (direction: 'prev' | 'next') => {
     if (!currentPage) return;
 
@@ -92,13 +90,11 @@ export function SharedQuiz() {
     const answers = collectCurrentSectionAnswers();
     if (!answers || !currentSection) return;
 
-    // Store answers for the current section
     setSectionAnswers(prev => ({
       ...prev,
       [currentSection.id]: answers
     }));
 
-    // Navigate to next section if not the last one
     if (currentSectionIndex < (currentPage?.sections.length || 0) - 1) {
       navigateSection('next');
     }
@@ -108,13 +104,11 @@ export function SharedQuiz() {
     const finalAnswers = collectCurrentSectionAnswers();
     if (!finalAnswers || !currentSection) return;
 
-    // Store answers for the final section
     const allAnswers = {
       ...sectionAnswers,
       [currentSection.id]: finalAnswers
     };
 
-    // Calculate total score from all sections
     let totalScore = 0;
     let totalQuestions = 0;
 
@@ -158,7 +152,6 @@ export function SharedQuiz() {
             allOptions.push(label);
           }
 
-          // Only randomize if no answers submitted for this section
           if (randomize && !submittedAnswer) {
             for (let i = allOptions.length - 1; i > 0; i--) {
               const j = Math.floor(Math.random() * (i + 1));
@@ -194,7 +187,7 @@ export function SharedQuiz() {
                 <span class="ml-2 text-sm ${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
                   ${submittedAnswer.isCorrect 
                     ? '✓ Correct!' 
-                    : `✗ Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`}
+                    : `✗ (${submittedAnswer.correctAnswer}) `}
                 </span>
               ` : ''}
             </div>`;
@@ -207,6 +200,39 @@ export function SharedQuiz() {
 
     return transformedContent;
   };
+
+  const queryClient = useQueryClient();
+
+  const deleteMutation = useMutation({
+    mutationFn: async (sectionId: number) => {
+      const response = await fetch(`/api/sections/${sectionId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || 'Failed to delete section');
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${id}/share`] });
+      toast({
+        title: "Success",
+        description: "Section deleted successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete section",
+        variant: "destructive",
+      });
+    },
+  });
+
 
   if (isLoading) {
     return (
@@ -299,7 +325,27 @@ export function SharedQuiz() {
           {currentPage && currentSection && !showResults && (
             <div>
               <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-semibold">{currentPage.title}</h2>
+                <div className="flex items-center gap-4">
+                  <h2 className="text-xl font-semibold">{currentPage.title}</h2>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      if (confirm('Are you sure you want to delete this section?')) {
+                        deleteMutation.mutate(currentSection.id);
+                      }
+                    }}
+                    disabled={deleteMutation.isPending}
+                    className="flex items-center gap-2"
+                  >
+                    {deleteMutation.isPending ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-4 h-4" />
+                    )}
+                    Delete Section
+                  </Button>
+                </div>
                 <div className="flex items-center gap-2">
                   <Button
                     variant="outline"
