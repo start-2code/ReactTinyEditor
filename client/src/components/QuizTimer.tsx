@@ -16,22 +16,23 @@ interface QuizTimerProps {
 	duration?: number; // in minutes
 	breakInterval?: number; // in minutes
 	breakDuration?: number; // in minutes
+  stop?: boolean; // new prop to control timer externally
 }
 
 export default function QuizTimer({
 	onTimeUp,
-	duration,
+	duration = 10,
 	breakInterval = 20,
 	breakDuration = 5,
+  stop = false,
 }: QuizTimerProps) {
 	const [timeLeft, setTimeLeft] = useState(duration * 60);
 	const [timeSinceBreak, setTimeSinceBreak] = useState(0);
 	const [showBreakDialog, setShowBreakDialog] = useState(false);
 	const [isPaused, setIsPaused] = useState(false);
-	// Calculate progress percentage
-	const progressPercentage = ((10 - timeLeft) / 10) * 100;
+
 	useEffect(() => {
-		if (isPaused) return;
+		if (isPaused || stop) return; // Stop timer if stop prop is true
 
 		const timer = setInterval(() => {
 			setTimeLeft((prev) => {
@@ -54,7 +55,7 @@ export default function QuizTimer({
 		}, 1000);
 
 		return () => clearInterval(timer);
-	}, [breakInterval, onTimeUp, isPaused]);
+	}, [breakInterval, onTimeUp, isPaused, stop]); // Add stop to dependencies
 
 	const formatTime = (seconds: number) => {
 		const minutes = Math.floor(seconds / 60);
@@ -75,7 +76,6 @@ export default function QuizTimer({
 	};
 
 	return (
-
 		<div className="flex items-center gap-2 text-sm">
 			<div className="flex items-center gap-1.5">
 				<Timer className="h-4 w-4" />
@@ -104,6 +104,5 @@ export default function QuizTimer({
 				</AlertDialogContent>
 			</AlertDialog>
 		</div>
-
 	);
 }

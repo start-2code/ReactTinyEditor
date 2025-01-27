@@ -377,9 +377,10 @@ export function SharedQuiz() {
           {/* Timer UI */}
           <div className="fixed top-20 right-6 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-lg rounded-lg p-4 border">
             <QuizTimer
-              duration={1}
+              duration={QUIZ_DURATION}
               breakInterval={10}
               breakDuration={5}
+              stop={isSubmitted.current}
               onTimeUp={() => {
                 if (!isSubmitted.current) {
                   toast({
@@ -387,7 +388,7 @@ export function SharedQuiz() {
                     description: "Your answers have been submitted.",
                     variant: "destructive",
                   });
-                  handleSubmitQuiz()
+                  handleSubmitQuiz();
                 }
               }}
             />
