@@ -268,7 +268,7 @@ export function SharedQuiz() {
               <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
               ${options}
             </select>
-            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
+            ${submittedAnswer && showResults ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
           return match;
