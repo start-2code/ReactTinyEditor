@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Editor as TinyMCEEditor } from '@tinymce/tinymce-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Eye, Save, Edit2, CheckCircle, Loader2, Plus, ChevronLeft, ChevronRight, Wand2 } from 'lucide-react';
+import { Eye, Save, Edit2, CheckCircle, Loader2, Plus, ChevronLeft, ChevronRight, Wand2, Trash2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
@@ -249,6 +249,37 @@ export function Editor() {
     },
   });
 
+  // Adding delete mutation after the existing mutations
+  const deleteMutation = useMutation({
+    mutationFn: async (sectionId: number) => {
+      const response = await fetch(`/api/sections/${sectionId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || 'Failed to delete section');
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
+      toast({
+        title: "Success",
+        description: "Section deleted successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete section",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Save quiz title
   const handleSaveQuizTitle = () => {
     if (!quizTitleInput.trim()) {
@@ -394,9 +425,27 @@ export function Editor() {
                           editorRef.current.setContent(section.content || '');
                         }
                       }}
-                      className="justify-start"
+                      className="justify-between w-full"
                     >
-                      {section.title}
+                      <span>{section.title}</span>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (confirm('Are you sure you want to delete this section?')) {
+                            deleteMutation.mutate(section.id);
+                          }
+                        }}
+                        disabled={deleteMutation.isPending}
+                        className="flex items-center gap-2"
+                      >
+                        {deleteMutation.isPending ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-4 h-4" />
+                        )}
+                      </Button>
                     </Button>
                   ))}
                 </div>
@@ -885,7 +934,7 @@ export function Editor() {
                     />
                     {!quizScore && currentPage && currentSection &&
                       currentPage.sections.indexOf(currentSection) === currentPage.sections.length - 1 && (
-                        <div className="flex justify-end mt-4">
+                        <div className="flex justify-end mt4">
                           <Button
                             onClick={handleSubmitQuiz}
                             className="flex items-center gap-2"
