@@ -324,6 +324,21 @@ export function SharedQuiz() {
 
           {currentPage && currentSection && !showResults && (
             <div>
+              <div className="flex items-center justify-center gap-2 mb-6">
+                {currentPage.sections.map((section, index) => (
+                  <button
+                    key={section.id}
+                    onClick={() => setCurrentSectionIndex(index)}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors
+                      ${currentSectionIndex === index 
+                        ? 'bg-primary text-primary-foreground border-primary' 
+                        : 'border-gray-300 hover:border-gray-400'}`}
+                    disabled={showResults}
+                  >
+                    {index + 1}
+                  </button>
+                ))}
+              </div>
               <div className="flex justify-between items-center mb-4">
                 <div className="flex items-center gap-4">
                   <h2 className="text-xl font-semibold">{currentPage.title}</h2>
