@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+import QuizTimer from "@/components/QuizTimer";
 
 interface Quiz {
   id: number;
@@ -57,7 +58,8 @@ export function SharedQuiz() {
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
   const { toast } = useToast();
-
+  // Add ref to track if quiz has been submitted
+  const isSubmitted = useRef(false);
   // Timer effect
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -186,7 +188,7 @@ export function SharedQuiz() {
     setQuizScore({ score: totalScore, total: totalQuestions });
     setSectionAnswers(allAnswers);
     setShowResults(true);
-
+    isSubmitted.current=true;
     // Update leaderboard via WebSocket
 
 
@@ -392,27 +394,21 @@ export function SharedQuiz() {
       <Card>
         <CardContent className="pt-6">
           {/* Timer UI */}
-          <div className="mb-6">
-            <div className="flex justify-between items-center mb-2">
-              <div className="flex items-center gap-2">
-                <Clock className={`h-5 w-5 ${timeRemaining < 60 ? 'text-red-500 animate-pulse' : ''}`} />
-                <span className={`font-mono text-lg ${timeRemaining < 60 ? 'text-red-500 font-bold' : ''}`}>
-                  {formatTime(timeRemaining)}
-                </span>
-              </div>
-              <span className="text-sm text-gray-500">
-                Time remaining
-              </span>
-            </div>
-            <Progress
-              value={progressPercentage}
-              className={`h-2 ${
-                timeRemaining < 60
-                  ? 'bg-red-100 [&>div]:bg-red-500'
-                  : timeRemaining < 180
-                    ? 'bg-yellow-100 [&>div]:bg-yellow-500'
-                    : ''
-              }`}
+          <div className="fixed top-20 right-6 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-lg rounded-lg p-4 border">
+            <QuizTimer
+              duration={10}
+              breakInterval={10}
+              breakDuration={5}
+              onTimeUp={() => {
+                if (!isSubmitted.current) {
+                  toast({
+                    title: "Time's Up!",
+                    description: "Your answers have been submitted.",
+                    variant: "destructive",
+                  });
+                  handleSubmitQuiz()
+                }
+              }}
             />
           </div>
 
