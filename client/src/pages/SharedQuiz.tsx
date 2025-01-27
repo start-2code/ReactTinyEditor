@@ -78,7 +78,6 @@ export function SharedQuiz() {
     return () => {
       if (timer) clearInterval(timer);
     };
-  //}, [isTimerRunning, timeRemaining, showResults]);
   }, []);
 
   // Format time remaining
@@ -187,8 +186,27 @@ export function SharedQuiz() {
     setSectionAnswers(allAnswers);
     setShowResults(true);
 
-    // Update leaderboard via WebSocket
-
+    // Submit quiz attempt to update leaderboard
+    try {
+      await fetch('/api/quiz-attempts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          quizId: parseInt(id!),
+          userId: 1, // TODO: Replace with actual user ID when auth is implemented
+          username,
+          score: totalScore,
+          maxScore: totalQuestions,
+          pageScores: { [selectedPageId!]: totalScore },
+          sectionScores: allAnswers,
+          answers: allAnswers
+        }),
+      });
+    } catch (error) {
+      console.error('Error submitting quiz attempt:', error);
+    }
 
     toast({
       title: "Quiz Submitted",
