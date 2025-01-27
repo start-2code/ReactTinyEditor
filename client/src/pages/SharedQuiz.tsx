@@ -97,6 +97,7 @@ export function SharedQuiz() {
     const answers = collectCurrentSectionAnswers();
     if (!answers || !currentSection) return;
 
+    // Update the sectionAnswers state with the current section's answers
     setSectionAnswers(prev => ({
       ...prev,
       [currentSection.id]: answers
@@ -108,36 +109,38 @@ export function SharedQuiz() {
   };
 
   const handleSubmitQuiz = () => {
-    const finalAnswers = collectCurrentSectionAnswers();
-    if (!finalAnswers || !currentSection) return;
+    if (!currentPage || !currentSection) return;
 
-    // Create a new object to store all section answers
+    // Collect answers for the current section
+    const currentAnswers = collectCurrentSectionAnswers();
+    if (!currentAnswers) return;
+
+    // Combine all section answers including the current section
     const allAnswers = {
       ...sectionAnswers,
-      [currentSection.id]: finalAnswers
+      [currentSection.id]: currentAnswers
     };
 
     let totalScore = 0;
     let totalQuestions = 0;
 
-    if (currentPage) {
-      // Iterate through all sections in the current page
-      currentPage.sections.forEach(section => {
-        const sectionAnswers = allAnswers[section.id] || {};
-        Object.values(sectionAnswers).forEach(answer => {
-          if (answer.isCorrect) totalScore++;
-          totalQuestions++;
-        });
+    // Calculate scores for all sections in the current page
+    currentPage.sections.forEach(section => {
+      const sectionResponses = allAnswers[section.id] || {};
+      Object.values(sectionResponses).forEach(answer => {
+        if (answer.isCorrect) totalScore++;
+        totalQuestions++;
       });
-    }
+    });
 
+    // Update the UI with final results
     setQuizScore({ score: totalScore, total: totalQuestions });
     setSectionAnswers(allAnswers);
     setShowResults(true);
 
     toast({
       title: "Quiz Page Submitted",
-      description: `Your score for ${currentPage?.title}: ${totalScore}/${totalQuestions}`,
+      description: `Your score for ${currentPage.title}: ${totalScore}/${totalQuestions}`,
     });
   };
 

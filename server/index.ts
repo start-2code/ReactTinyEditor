@@ -60,36 +60,11 @@ app.use((req, res, next) => {
       serveStatic(app);
     }
 
-    // Try different ports if the default one is in use
-    const tryPort = async (port: number): Promise<number> => {
-      try {
-        await new Promise<void>((resolve, reject) => {
-          server.listen(port, "0.0.0.0")
-            .once('listening', () => {
-              log(`Server started successfully on port ${port}`);
-              resolve();
-            })
-            .once('error', (err: any) => {
-              if (err.code === 'EADDRINUSE') {
-                log(`Port ${port} is in use, trying next port`);
-                server.close();
-                resolve();
-              } else {
-                reject(err);
-              }
-            });
-        });
-        return port;
-      } catch (error) {
-        if (port < 3010) {
-          return tryPort(port + 1);
-        }
-        throw error;
-      }
-    };
-
-    // Start with port 3000 and try up to 3010 if needed
-    const finalPort = await tryPort(3000);
+    // Start server on port 5000
+    const PORT = 5000;
+    server.listen(PORT, "0.0.0.0", () => {
+      log(`Server started successfully on port ${PORT}`);
+    });
 
     // Set up graceful shutdown
     process.on('SIGTERM', () => {
