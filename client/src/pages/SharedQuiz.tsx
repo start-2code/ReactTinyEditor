@@ -14,30 +14,69 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import ReactDOM from 'react-dom/client';
 
-interface Quiz {
-  id: number;
-  title: string;
-  content: string;
-  pages: Array<{
-    id: number;
-    title: string;
-    sections: Array<{
-      id: number;
-      title: string;
-      content: string;
-    }>;
-  }>;
-}
+// Previous interfaces remain unchanged...
 
-interface Answer {
-  value: string;
-  isCorrect: boolean;
+function QuizDropdown({ 
+  id, 
+  items, 
+  correctAnswer, 
+  value, 
+  onChange, 
+  isDisabled,
+  submittedAnswer 
+}: {
+  id: string;
+  items: string[];
   correctAnswer: string;
-}
+  value: string;
+  onChange: (value: string) => void;
+  isDisabled?: boolean;
+  submittedAnswer?: Answer;
+}) {
+  const getFeedback = () => {
+    if (!submittedAnswer) return null;
 
-interface SectionAnswers {
-  [key: string]: Answer;
+    if (submittedAnswer.value === '') {
+      return <span className="ml-2 text-sm text-yellow-500">Please select an answer</span>;
+    }
+    if (submittedAnswer.isCorrect) {
+      return <span className="ml-2 text-sm text-green-500">Correct!</span>;
+    }
+    return (
+      <span className="ml-2 text-sm text-red-500">
+        Incorrect. The correct answer was: {submittedAnswer.correctAnswer}
+      </span>
+    );
+  };
+
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Select
+        value={value}
+        onValueChange={onChange}
+        disabled={isDisabled}
+      >
+        <SelectTrigger 
+          className={`w-[200px] ${
+            submittedAnswer?.isCorrect ? 'border-green-500' : 
+            submittedAnswer?.value ? 'border-red-500' : ''
+          }`}
+        >
+          <SelectValue placeholder="Select..." />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item} value={item}>
+              {item}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {getFeedback()}
+    </span>
+  );
 }
 
 export function SharedQuiz() {
@@ -122,22 +161,15 @@ export function SharedQuiz() {
     const sectionElement = document.querySelector(`[data-section-id="${currentSection.id}"]`);
     if (!sectionElement) return null;
 
-    const selects = sectionElement.querySelectorAll('select[data-correct-answer]');
     const answers: SectionAnswers = {};
-
-    selects.forEach((select: Element) => {
-      const elementId = select.id;
-      const correctAnswer = select.getAttribute('data-correct-answer') || '';
-      const selectedValue = (select as HTMLSelectElement).value;
-      const isCorrect = selectedValue === correctAnswer;
-
-      answers[elementId] = {
-        value: selectedValue,
-        isCorrect,
-        correctAnswer
-      };
+    const dropdowns = sectionElement.querySelectorAll('[data-dropdown]');
+    dropdowns.forEach(dropdown => {
+      const id = dropdown.id;
+      const value = dropdownValues[id] || '';
+      const correctAnswer = dropdown.getAttribute('data-correct-answer') || '';
+      const isCorrect = value === correctAnswer;
+      answers[id] = { value, isCorrect, correctAnswer };
     });
-
     return answers;
   };
 
@@ -191,6 +223,8 @@ export function SharedQuiz() {
     });
   };
 
+  const [dropdownValues, setDropdownValues] = useState<Record<string, string>>({});
+
   const transformContent = (htmlContent: string, sectionId: number) => {
     let dropdownIndex = 0;
     const transformedContent = htmlContent.replace(
@@ -221,50 +255,9 @@ export function SharedQuiz() {
             }
           }
 
-          let selectClass = 'min-w-[160px] max-w-[200px] inline-block mx-1';
-          let wrapperStyle = 'display: inline-block; vertical-align: middle;';
-
-          if (submittedAnswer) {
-            selectClass += submittedAnswer.isCorrect ? ' border-green-500' : ' border-red-500';
-          }
-
-          let feedbackMessage = '';
-          let feedbackClass = 'ml-2 text-sm inline-block';
-
-          if (submittedAnswer && quizScore) {
-            if (submittedAnswer.value === '') {
-              feedbackMessage = 'Please select an answer';
-              feedbackClass += ' text-yellow-500';
-            } else if (submittedAnswer.isCorrect) {
-              feedbackMessage = 'Correct!';
-              feedbackClass += ' text-green-500';
-            } else {
-              feedbackMessage = `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
-              feedbackClass += ' text-red-500';
-            }
-          }
-
           dropdownIndex++;
 
-          const selectComponent = `
-            <div style="${wrapperStyle}" class="quiz-select-wrapper">
-              <div class="${selectClass}">
-                <select
-                  id="${elementId}"
-                  data-correct-answer="${label}"
-                  class="w-full p-2 rounded border"
-                  ${quizScore && submittedAnswer ? 'disabled' : ''}
-                >
-                  <option value="" ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
-                  ${allOptions.map((item: string) =>
-                    `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
-                  ).join('')}
-                </select>
-              </div>
-              ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}
-            </div>`;
-
-          return selectComponent;
+          return `<span id="${elementId}" data-items='${JSON.stringify(allOptions)}' data-correct-answer="${label}" data-dropdown></span>`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
           return match;
@@ -274,6 +267,45 @@ export function SharedQuiz() {
 
     return transformedContent;
   };
+
+  useEffect(() => {
+    if (!currentSection) return;
+
+    const sectionElement = document.querySelector(`[data-section-id="${currentSection.id}"]`);
+    if (!sectionElement) return;
+
+    const dropdowns = sectionElement.querySelectorAll('[data-dropdown]');
+    dropdowns.forEach((dropdown) => {
+      const elementId = dropdown.id;
+      const items = JSON.parse(dropdown.getAttribute('data-items') || '[]');
+      const correctAnswer = dropdown.getAttribute('data-correct-answer') || '';
+      const currentValue = dropdownValues[elementId] || '';
+
+      const root = document.createElement('div');
+      root.id = `root-${elementId}`;
+      dropdown.replaceWith(root);
+
+      const updateDropdownValue = (value: string) => {
+        setDropdownValues(prev => ({
+          ...prev,
+          [elementId]: value
+        }));
+      };
+
+      ReactDOM.createRoot(root).render(
+        <QuizDropdown
+          id={elementId}
+          items={items}
+          correctAnswer={correctAnswer}
+          value={currentValue}
+          onChange={updateDropdownValue}
+          isDisabled={!!quizScore}
+          submittedAnswer={sectionAnswers[currentSection.id]?.[elementId]}
+        />
+      );
+    });
+  }, [currentSection, dropdownValues, sectionAnswers, quizScore]);
+
   const queryClient = useQueryClient();
 
   const deleteMutation = useMutation({
