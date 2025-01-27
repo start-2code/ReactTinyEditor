@@ -4,7 +4,8 @@ import { useParams } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, CheckCircle, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { Loader2, CheckCircle, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   Select,
@@ -48,7 +49,45 @@ export function SharedQuiz() {
   const [sectionAnswers, setSectionAnswers] = useState<Record<number, SectionAnswers>>({});
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [showResults, setShowResults] = useState(false);
+
+  // Timer states
+  const QUIZ_DURATION = 600; // 10 minutes in seconds
+  const [timeRemaining, setTimeRemaining] = useState(QUIZ_DURATION);
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+
   const { toast } = useToast();
+
+  // Timer effect
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+
+    if (isTimerRunning && timeRemaining > 0 && !showResults) {
+      timer = setInterval(() => {
+        setTimeRemaining((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            handleSubmitQuiz();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [isTimerRunning, timeRemaining, showResults]);
+
+  // Format time remaining
+  const formatTime = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
+  // Calculate progress percentage
+  const progressPercentage = ((QUIZ_DURATION - timeRemaining) / QUIZ_DURATION) * 100;
 
   const { data, isLoading, error } = useQuery<{ quiz: Quiz }>({
     queryKey: [`/api/quizzes/${id}/share`],
@@ -183,10 +222,25 @@ export function SharedQuiz() {
           }
 
           let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
-          selectClass += ' min-w-[160px] max-w-[200px]';
+          selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
 
-          if (showResults && submittedAnswer) {
-            selectClass += submittedAnswer.isCorrect ? ' border-green-500' : ' border-red-500';
+          let feedbackMessage = '';
+          let feedbackClass = 'ml-2 text-sm inline-block';
+
+          if (submittedAnswer && quizScore) {
+            if (submittedAnswer.value === '') {
+              selectClass += ' border-yellow-500';
+              feedbackMessage = 'Please select an answer';
+              feedbackClass += ' text-yellow-500';
+            } else if (submittedAnswer.isCorrect) {
+              selectClass += ' border-green-500';
+              feedbackMessage = 'Correct!';
+              feedbackClass += ' text-green-500';
+            } else {
+              selectClass += ' border-red-500';
+              feedbackMessage = `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
+              feedbackClass += ' text-red-500';
+            }
           }
 
           const options = allOptions.map((item: string) =>
@@ -196,24 +250,16 @@ export function SharedQuiz() {
           dropdownIndex++;
 
           return `
-            <div class="inline-flex items-center gap-2 mb-2">
-              <select
-                id="${elementId}"
-                data-correct-answer="${label}"
-                class="${selectClass}"
-                ${showResults ? 'disabled' : ''}
-              >
-                <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
-                ${options}
-              </select>
-              ${showResults && submittedAnswer ? `
-                <span class="ml-2 text-sm ${submittedAnswer.isCorrect ? 'text-green-500' : 'text-red-500'}">
-                  ${submittedAnswer.isCorrect 
-                    ? '✓ Correct!' 
-                    : `✗ (${submittedAnswer.correctAnswer}) `}
-                </span>
-              ` : ''}
-            </div>`;
+            <select
+              id="${elementId}"
+              data-correct-answer="${label}"
+              class="${selectClass}"
+              ${quizScore && submittedAnswer ? 'disabled' : ''}
+            >
+              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
+              ${options}
+            </select>
+            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
           return match;
@@ -223,7 +269,6 @@ export function SharedQuiz() {
 
     return transformedContent;
   };
-
   const queryClient = useQueryClient();
 
   const deleteMutation = useMutation({
@@ -276,6 +321,12 @@ export function SharedQuiz() {
     );
   }
 
+  const handleStartQuiz = () => {
+    setIsStarted(true);
+    setIsTimerRunning(true);
+    setTimeRemaining(QUIZ_DURATION);
+  };
+
   if (!isStarted) {
     return (
       <div className="container mx-auto p-4 max-w-5xl">
@@ -312,8 +363,13 @@ export function SharedQuiz() {
                 </Select>
               </div>
 
+              <div className="text-sm text-gray-600 mb-4">
+                <Clock className="inline-block mr-2 h-4 w-4" />
+                Time limit: {formatTime(QUIZ_DURATION)}
+              </div>
+
               <Button
-                onClick={() => setIsStarted(true)}
+                onClick={handleStartQuiz}
                 disabled={!username.trim() || !selectedPageId}
               >
                 Start Page
@@ -329,6 +385,31 @@ export function SharedQuiz() {
     <div className="container mx-auto p-4 max-w-5xl">
       <Card>
         <CardContent className="pt-6">
+          {/* Timer UI */}
+          <div className="mb-6">
+            <div className="flex justify-between items-center mb-2">
+              <div className="flex items-center gap-2">
+                <Clock className={`h-5 w-5 ${timeRemaining < 60 ? 'text-red-500 animate-pulse' : ''}`} />
+                <span className={`font-mono text-lg ${timeRemaining < 60 ? 'text-red-500 font-bold' : ''}`}>
+                  {formatTime(timeRemaining)}
+                </span>
+              </div>
+              <span className="text-sm text-gray-500">
+                Time remaining
+              </span>
+            </div>
+            <Progress 
+              value={progressPercentage} 
+              className={`h-2 ${
+                timeRemaining < 60 
+                  ? 'bg-red-100 [&>div]:bg-red-500' 
+                  : timeRemaining < 180 
+                    ? 'bg-yellow-100 [&>div]:bg-yellow-500' 
+                    : ''
+              }`}
+            />
+          </div>
+
           <div className="flex justify-between items-center mb-4">
             <div>
               <h1 className="text-2xl font-bold">{data?.quiz.title}</h1>
