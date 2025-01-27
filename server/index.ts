@@ -81,15 +81,15 @@ app.use((req, res, next) => {
         });
         return port;
       } catch (error) {
-        if (port < 5010) {
+        if (port < 3010) {
           return tryPort(port + 1);
         }
         throw error;
       }
     };
 
-    // Start with port 5000 and try up to 5010 if needed
-    const finalPort = await tryPort(5000);
+    // Start with port 3000 and try up to 3010 if needed
+    const finalPort = await tryPort(3000);
 
     // Set up graceful shutdown
     process.on('SIGTERM', () => {

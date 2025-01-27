@@ -6,6 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, CheckCircle, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface Quiz {
   id: number;
@@ -35,10 +42,10 @@ interface SectionAnswers {
 export function SharedQuiz() {
   const { id } = useParams();
   const [username, setUsername] = useState("");
+  const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
   const [isStarted, setIsStarted] = useState(false);
   const [quizScore, setQuizScore] = useState<{ score: number; total: number } | null>(null);
   const [sectionAnswers, setSectionAnswers] = useState<Record<number, SectionAnswers>>({});
-  const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [showResults, setShowResults] = useState(false);
   const { toast } = useToast();
@@ -48,7 +55,7 @@ export function SharedQuiz() {
     enabled: !!id,
   });
 
-  const currentPage = data?.quiz.pages[currentPageIndex];
+  const currentPage = data?.quiz.pages.find(page => page.id === selectedPageId);
   const currentSection = currentPage?.sections[currentSectionIndex];
 
   const navigateSection = (direction: 'prev' | 'next') => {
@@ -112,11 +119,15 @@ export function SharedQuiz() {
     let totalScore = 0;
     let totalQuestions = 0;
 
-    Object.values(allAnswers).forEach(sectionData => {
-      Object.values(sectionData).forEach(answer => {
-        if (answer.isCorrect) totalScore++;
-        totalQuestions++;
-      });
+    // Only calculate score for sections in the selected page
+    Object.entries(allAnswers).forEach(([sectionId, sectionData]) => {
+      // Check if this section belongs to the selected page
+      if (currentPage?.sections.some(section => section.id === parseInt(sectionId))) {
+        Object.values(sectionData).forEach(answer => {
+          if (answer.isCorrect) totalScore++;
+          totalQuestions++;
+        });
+      }
     });
 
     setQuizScore({ score: totalScore, total: totalQuestions });
@@ -124,8 +135,8 @@ export function SharedQuiz() {
     setShowResults(true);
 
     toast({
-      title: "Quiz Submitted",
-      description: `Your score: ${totalScore}/${totalQuestions}`,
+      title: "Quiz Page Submitted",
+      description: `Your score for ${currentPage?.title}: ${totalScore}/${totalQuestions}`,
     });
   };
 
@@ -259,19 +270,41 @@ export function SharedQuiz() {
         <Card>
           <CardContent className="pt-6">
             <h1 className="text-2xl font-bold mb-4">{data?.quiz.title}</h1>
-            <p className="mb-4">Please enter your name to start the quiz:</p>
-            <div className="flex gap-2">
-              <Input
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Your name"
-                className="max-w-xs"
-              />
+            <div className="space-y-4">
+              <div>
+                <p className="mb-2">Please enter your name:</p>
+                <Input
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Your name"
+                  className="max-w-xs"
+                />
+              </div>
+
+              <div>
+                <p className="mb-2">Select a page to complete:</p>
+                <Select 
+                  value={selectedPageId?.toString()} 
+                  onValueChange={(value) => setSelectedPageId(parseInt(value))}
+                >
+                  <SelectTrigger className="max-w-xs">
+                    <SelectValue placeholder="Choose a page" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {data?.quiz.pages.map(page => (
+                      <SelectItem key={page.id} value={page.id.toString()}>
+                        {page.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <Button
                 onClick={() => setIsStarted(true)}
-                disabled={!username.trim()}
+                disabled={!username.trim() || !selectedPageId}
               >
-                Start Quiz
+                Start Page
               </Button>
             </div>
           </CardContent>
@@ -284,40 +317,47 @@ export function SharedQuiz() {
     <div className="container mx-auto p-4 max-w-5xl">
       <Card>
         <CardContent className="pt-6">
-          <h1 className="text-2xl font-bold mb-4">{data?.quiz.title}</h1>
-          <p className="text-gray-500 mb-4">Taking quiz as: {username}</p>
+          <div className="flex justify-between items-center mb-4">
+            <div>
+              <h1 className="text-2xl font-bold">{data?.quiz.title}</h1>
+              <p className="text-gray-500">Taking quiz as: {username}</p>
+            </div>
+            <div className="text-right">
+              <h2 className="font-semibold">{currentPage?.title}</h2>
+              <p className="text-sm text-gray-500">
+                Section {currentSectionIndex + 1} of {currentPage?.sections.length}
+              </p>
+            </div>
+          </div>
 
-          {showResults && quizScore && (
+          {showResults && quizScore && currentPage && (
             <Card className="mb-6 border-2 border-primary">
               <CardContent className="pt-6">
-                <h3 className="text-xl font-semibold mb-2">Quiz Results</h3>
+                <h3 className="text-xl font-semibold mb-4">Results for {currentPage.title}</h3>
                 <div className="text-lg mb-4">
-                  Overall Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score/quizScore.total) * 100)}%)
+                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score/quizScore.total) * 100)}%)
                 </div>
-                {data?.quiz.pages.map(page => (
-                  <div key={page.id} className="mt-4">
-                    <h4 className="font-medium">{page.title}</h4>
-                    {page.sections.map(section => {
-                      const currentSectionAnswers = sectionAnswers[section.id] || {};
-                      const sectionScore = {
-                        correct: Object.values(currentSectionAnswers).filter(a => a.isCorrect).length,
-                        total: Object.values(currentSectionAnswers).length
-                      };
-                      return (
-                        <div key={section.id} className="mb-6">
-                          <div className="ml-4 text-sm text-gray-600 mb-2">
-                            {section.title}: {sectionScore.correct}/{sectionScore.total}
-                          </div>
-                          <div 
-                            className="ml-4 prose max-w-none"
-                            data-section-id={section.id}
-                            dangerouslySetInnerHTML={{ __html: transformContent(section.content, section.id) }} 
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))}
+                <div className="space-y-6">
+                  {currentPage.sections.map(section => {
+                    const currentSectionAnswers = sectionAnswers[section.id] || {};
+                    const sectionScore = {
+                      correct: Object.values(currentSectionAnswers).filter(a => a.isCorrect).length,
+                      total: Object.values(currentSectionAnswers).length
+                    };
+                    return (
+                      <div key={section.id} className="border-t pt-4">
+                        <h4 className="font-medium mb-2">
+                          {section.title} - Score: {sectionScore.correct}/{sectionScore.total}
+                        </h4>
+                        <div 
+                          className="prose max-w-none"
+                          data-section-id={section.id}
+                          dangerouslySetInnerHTML={{ __html: transformContent(section.content, section.id) }} 
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
               </CardContent>
             </Card>
           )}
@@ -339,68 +379,47 @@ export function SharedQuiz() {
                   </button>
                 ))}
               </div>
-              <div className="flex justify-between items-center mb-4">
-                <div className="flex items-center gap-4">
-                  <h2 className="text-xl font-semibold">{currentPage.title}</h2>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => {
-                      if (confirm('Are you sure you want to delete this section?')) {
-                        deleteMutation.mutate(currentSection.id);
-                      }
-                    }}
-                    disabled={deleteMutation.isPending}
-                    className="flex items-center gap-2"
-                  >
-                    {deleteMutation.isPending ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="w-4 h-4" />
-                    )}
-                    Delete Section
-                  </Button>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => navigateSection('prev')}
-                    disabled={currentSectionIndex <= 0}
-                    className="flex items-center gap-2"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    Previous Section
-                  </Button>
+
+              <div className="mb-6">
+                <h3 className="text-lg font-medium mb-2">{currentSection.title}</h3>
+                <div 
+                  className="prose max-w-none"
+                  data-section-id={currentSection.id}
+                  dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content, currentSection.id) }} 
+                />
+              </div>
+
+              <div className="flex justify-between mt-8">
+                <Button
+                  variant="outline"
+                  onClick={() => navigateSection('prev')}
+                  disabled={currentSectionIndex <= 0}
+                  className="flex items-center gap-2"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Previous Section
+                </Button>
+
+                <Button
+                  onClick={currentSectionIndex === currentPage.sections.length - 1 
+                    ? handleSubmitQuiz 
+                    : handleSubmitSection}
+                  className="flex items-center gap-2"
+                >
+                  <CheckCircle className="w-4 h-4" />
+                  {currentSectionIndex === currentPage.sections.length - 1 ? 'Submit Page' : 'Next Section'}
+                </Button>
+
+                {currentSectionIndex < currentPage.sections.length - 1 && (
                   <Button
                     variant="outline"
                     onClick={() => navigateSection('next')}
-                    disabled={currentSectionIndex >= currentPage.sections.length - 1}
                     className="flex items-center gap-2"
                   >
                     Next Section
                     <ChevronRight className="w-4 h-4" />
                   </Button>
-                </div>
-              </div>
-
-              <div key={currentSection.id} data-section-id={currentSection.id}>
-                <h3 className="text-lg font-medium mb-2">{currentSection.title}</h3>
-                <div 
-                  className="prose max-w-none mb-4"
-                  dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content, currentSection.id) }} 
-                />
-
-                <div className="flex justify-end mt-4">
-                  <Button
-                    onClick={currentSectionIndex === currentPage.sections.length - 1 
-                      ? handleSubmitQuiz 
-                      : handleSubmitSection}
-                    className="flex items-center gap-2"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                    {currentSectionIndex === currentPage.sections.length - 1 ? 'Submit Quiz' : 'Next Section'}
-                  </Button>
-                </div>
+                )}
               </div>
             </div>
           )}
