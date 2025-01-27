@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,7 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
 
 interface Quiz {
   id: number;
@@ -58,15 +57,24 @@ export function SharedQuiz() {
 
   const { toast } = useToast();
 
-  // Timer effect
+  // Query for quiz data
+  const { data, isLoading, error } = useQuery<{ quiz: Quiz }>({
+    queryKey: [`/api/quizzes/${id}/share`],
+    enabled: !!id,
+  });
+
+  const currentPage = data?.quiz.pages.find(page => page.id === selectedPageId);
+  const currentSection = currentPage?.sections[currentSectionIndex];
+
+  // Timer effect - Optimized to prevent interference
   useEffect(() => {
-    let timer: NodeJS.Timeout;
+    let timer: NodeJS.Timeout | null = null;
 
     if (isTimerRunning && timeRemaining > 0 && !showResults) {
       timer = setInterval(() => {
         setTimeRemaining((prev) => {
           if (prev <= 1) {
-            clearInterval(timer);
+            if (timer) clearInterval(timer);
             handleSubmitQuiz();
             return 0;
           }
@@ -78,25 +86,106 @@ export function SharedQuiz() {
     return () => {
       if (timer) clearInterval(timer);
     };
-  }, [isTimerRunning, timeRemaining, showResults]);
+  }, [isTimerRunning, showResults]); // Remove timeRemaining dependency
 
-  // Format time remaining
-  const formatTime = (seconds: number) => {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
-  };
+  // Memoize the dropdown change handler to prevent re-renders
+  const handleDropdownChange = useCallback((elementId: string, value: string, correctAnswer: string) => {
+    if (!currentSection?.id) return; // Early return if no current section
 
-  // Calculate progress percentage
-  const progressPercentage = ((QUIZ_DURATION - timeRemaining) / QUIZ_DURATION) * 100;
+    const isCorrect = value === correctAnswer;
+    setSectionAnswers(prev => ({
+      ...prev,
+      [currentSection.id]: {
+        ...prev[currentSection.id],
+        [elementId]: {
+          value,
+          isCorrect,
+          correctAnswer
+        }
+      }
+    }));
+  }, [currentSection]);
 
-  const { data, isLoading, error } = useQuery<{ quiz: Quiz }>({
-    queryKey: [`/api/quizzes/${id}/share`],
-    enabled: !!id,
-  });
+  const transformContent = useCallback((htmlContent: string, sectionId: number) => {
+    let dropdownIndex = 0;
+    const transformedContent = htmlContent.replace(
+      /<dropdown items="(.*?)"(?:\s+randomize="(\d*)")?\s*>(.*?)<\/dropdown>/g,
+      (match, itemsStr, randomize, label) => {
+        try {
+          const decodedItemsStr = itemsStr
+            .replace(/&quot;/g, '"')
+            .replace(/&apos;/g, "'")
+            .replace(/&amp;/g, '&');
 
-  const currentPage = data?.quiz.pages.find(page => page.id === selectedPageId);
-  const currentSection = currentPage?.sections[currentSectionIndex];
+          const items = JSON.parse(decodedItemsStr);
+          if (!Array.isArray(items)) return match;
+
+          const elementId = `quiz-select-${dropdownIndex}`;
+          const currentAnswers = sectionAnswers[sectionId] || {};
+          const submittedAnswer = currentAnswers[elementId];
+
+          const allOptions = [...items];
+          if (!allOptions.includes(label)) {
+            allOptions.push(label);
+          }
+
+          if (randomize && !submittedAnswer) {
+            for (let i = allOptions.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [allOptions[i], allOptions[j]] = [allOptions[j], allOptions[i]];
+            }
+          }
+
+          let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
+          selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
+
+          let feedbackMessage = '';
+          let feedbackClass = 'ml-2 text-sm inline-block';
+
+          if (submittedAnswer && quizScore) {
+            if (submittedAnswer.value === '') {
+              selectClass += ' border-yellow-500';
+              feedbackMessage = 'Please select an answer';
+              feedbackClass += ' text-yellow-500';
+            } else if (submittedAnswer.isCorrect) {
+              selectClass += ' border-green-500';
+              feedbackMessage = 'Correct!';
+              feedbackClass += ' text-green-500';
+            } else {
+              selectClass += ' border-red-500';
+              feedbackMessage = `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
+              feedbackClass += ' text-red-500';
+            }
+          }
+
+          const options = allOptions.map((item: string) =>
+            `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
+          ).join('');
+
+          dropdownIndex++;
+
+          return `
+            <select
+              id="${elementId}"
+              data-correct-answer="${label}"
+              class="${selectClass}"
+              ${quizScore && submittedAnswer ? 'disabled' : ''}
+              onChange={(e) => handleDropdownChange(elementId, e.target.value, label)}
+            >
+              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
+              ${options}
+            </select>
+            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
+        } catch (error) {
+          console.error('Error parsing dropdown items:', error);
+          return match;
+        }
+      }
+    );
+
+    return transformedContent;
+  }, [sectionAnswers, quizScore, handleDropdownChange]);
+
 
   const navigateSection = (direction: 'prev' | 'next') => {
     if (!currentPage || !currentSection) return;
@@ -195,84 +284,14 @@ export function SharedQuiz() {
     });
   };
 
-  const transformContent = (htmlContent: string, sectionId: number) => {
-    let dropdownIndex = 0;
-    const transformedContent = htmlContent.replace(
-      /<dropdown items="(.*?)"(?:\s+randomize="(\d*)")?\s*>(.*?)<\/dropdown>/g,
-      (match, itemsStr, randomize, label) => {
-        try {
-          const decodedItemsStr = itemsStr
-            .replace(/&quot;/g, '"')
-            .replace(/&apos;/g, "'")
-            .replace(/&amp;/g, '&');
-
-          const items = JSON.parse(decodedItemsStr);
-          if (!Array.isArray(items)) return match;
-
-          const elementId = `quiz-select-${dropdownIndex}`;
-          const currentAnswers = sectionAnswers[sectionId] || {};
-          const submittedAnswer = currentAnswers[elementId];
-
-          const allOptions = [...items];
-          if (!allOptions.includes(label)) {
-            allOptions.push(label);
-          }
-
-          if (randomize && !submittedAnswer) {
-            for (let i = allOptions.length - 1; i > 0; i--) {
-              const j = Math.floor(Math.random() * (i + 1));
-              [allOptions[i], allOptions[j]] = [allOptions[j], allOptions[i]];
-            }
-          }
-
-          let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
-          selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
-
-          let feedbackMessage = '';
-          let feedbackClass = 'ml-2 text-sm inline-block';
-
-          if (submittedAnswer && quizScore) {
-            if (submittedAnswer.value === '') {
-              selectClass += ' border-yellow-500';
-              feedbackMessage = 'Please select an answer';
-              feedbackClass += ' text-yellow-500';
-            } else if (submittedAnswer.isCorrect) {
-              selectClass += ' border-green-500';
-              feedbackMessage = 'Correct!';
-              feedbackClass += ' text-green-500';
-            } else {
-              selectClass += ' border-red-500';
-              feedbackMessage = `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
-              feedbackClass += ' text-red-500';
-            }
-          }
-
-          const options = allOptions.map((item: string) =>
-            `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
-          ).join('');
-
-          dropdownIndex++;
-
-          return `
-            <select
-              id="${elementId}"
-              data-correct-answer="${label}"
-              class="${selectClass}"
-              ${quizScore && submittedAnswer ? 'disabled' : ''}
-            >
-              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
-              ${options}
-            </select>
-            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
-        } catch (error) {
-          console.error('Error parsing dropdown items:', error);
-          return match;
-        }
-      }
-    );
-
-    return transformedContent;
+  const formatTime = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
   };
+
+  const progressPercentage = ((QUIZ_DURATION - timeRemaining) / QUIZ_DURATION) * 100;
+
   const queryClient = useQueryClient();
 
   const deleteMutation = useMutation({
@@ -304,7 +323,6 @@ export function SharedQuiz() {
       });
     },
   });
-
 
   if (isLoading) {
     return (
