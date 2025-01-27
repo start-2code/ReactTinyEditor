@@ -51,7 +51,6 @@ export function SharedQuiz() {
   const [sectionAnswers, setSectionAnswers] = useState<Record<number, SectionAnswers>>({});
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [showResults, setShowResults] = useState(false);
-  const [timeSpent, setTimeSpent] = useState(0); // Added state for time spent
 
   // Timer states
   const QUIZ_DURATION = 600; // 10 minutes in seconds
@@ -62,26 +61,7 @@ export function SharedQuiz() {
   // Add ref to track if quiz has been submitted
   const isSubmitted = useRef(false);
   // Timer effect
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
 
-    if (isTimerRunning && timeRemaining > 0 && !showResults) {
-      timer = setInterval(() => {
-        setTimeRemaining((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            handleSubmitQuiz();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [isTimerRunning, timeRemaining, showResults]);
 
   // Format time remaining
   const formatTime = (seconds: number) => {
@@ -98,7 +78,7 @@ export function SharedQuiz() {
     enabled: !!id,
   });
 
-  const currentPage = data?.quiz.pages.find((page) => page.id === selectedPageId);
+  const currentPage = data?.quiz.pages.find(page => page.id === selectedPageId);
   const currentSection = currentPage?.sections[currentSectionIndex];
 
   const navigateSection = (direction: 'prev' | 'next') => {
@@ -107,16 +87,16 @@ export function SharedQuiz() {
     // Always save current section's answers before navigation
     const currentAnswers = collectCurrentSectionAnswers();
     if (currentAnswers) {
-      setSectionAnswers((prev) => ({
+      setSectionAnswers(prev => ({
         ...prev,
-        [currentSection.id]: currentAnswers,
+        [currentSection.id]: currentAnswers
       }));
     }
 
     if (direction === 'next' && currentSectionIndex < currentPage.sections.length - 1) {
-      setCurrentSectionIndex((prev) => prev + 1);
+      setCurrentSectionIndex(prev => prev + 1);
     } else if (direction === 'prev' && currentSectionIndex > 0) {
-      setCurrentSectionIndex((prev) => prev - 1);
+      setCurrentSectionIndex(prev => prev - 1);
     }
   };
 
@@ -138,7 +118,7 @@ export function SharedQuiz() {
       answers[elementId] = {
         value: selectedValue,
         isCorrect,
-        correctAnswer,
+        correctAnswer
       };
     });
 
@@ -152,9 +132,9 @@ export function SharedQuiz() {
     if (!answers) return;
 
     // Update the sectionAnswers state with the current section's answers
-    setSectionAnswers((prev) => ({
+    setSectionAnswers(prev => ({
       ...prev,
-      [currentSection.id]: answers,
+      [currentSection.id]: answers
     }));
 
     navigateSection('next');
@@ -170,16 +150,17 @@ export function SharedQuiz() {
     // Combine all section answers including the final section
     const allAnswers = {
       ...sectionAnswers,
-      [currentSection.id]: finalSectionAnswers,
+      [currentSection.id]: finalSectionAnswers
     };
 
     let totalScore = 0;
     let totalQuestions = 0;
-
+    let timer: NodeJS.Timeout;
+    clearInterval(timer);
     // Calculate scores for all sections
-    currentPage.sections.forEach((section) => {
+    currentPage.sections.forEach(section => {
       const sectionResponses = allAnswers[section.id] || {};
-      Object.values(sectionResponses).forEach((answer) => {
+      Object.values(sectionResponses).forEach(answer => {
         if (answer.isCorrect) totalScore++;
         totalQuestions++;
       });
@@ -188,8 +169,7 @@ export function SharedQuiz() {
     setQuizScore({ score: totalScore, total: totalQuestions });
     setSectionAnswers(allAnswers);
     setShowResults(true);
-    isSubmitted.current = true;
-    setTimeSpent(QUIZ_DURATION - timeRemaining); // Update timeSpent
+    isSubmitted.current=true;
     // Update leaderboard via WebSocket
 
 
@@ -222,7 +202,6 @@ export function SharedQuiz() {
             allOptions.push(label);
           }
 
-          // Only randomize if we haven't submitted answers for this section
           if (randomize && !submittedAnswer) {
             for (let i = allOptions.length - 1; i > 0; i--) {
               const j = Math.floor(Math.random() * (i + 1));
@@ -236,7 +215,7 @@ export function SharedQuiz() {
           let feedbackMessage = '';
           let feedbackClass = 'ml-2 text-sm inline-block';
 
-          if (submittedAnswer && showResults) {
+          if (submittedAnswer && quizScore) {
             if (submittedAnswer.value === '') {
               selectClass += ' border-yellow-500';
               feedbackMessage = 'Please select an answer';
@@ -263,12 +242,12 @@ export function SharedQuiz() {
               id="${elementId}"
               data-correct-answer="${label}"
               class="${selectClass}"
-              ${showResults ? 'disabled' : ''}
+              ${quizScore && submittedAnswer ? 'disabled' : ''}
             >
               <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
               ${options}
             </select>
-            ${submittedAnswer && showResults ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
+            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
           return match;
@@ -310,17 +289,6 @@ export function SharedQuiz() {
     },
   });
 
-  const handleRetakeQuiz = () => {
-    // Reset all quiz-related states
-    setShowResults(false);
-    setIsStarted(false);
-    setQuizScore(null);
-    setSectionAnswers({});
-    setCurrentSectionIndex(0);
-    setTimeRemaining(QUIZ_DURATION);
-    setTimeSpent(QUIZ_DURATION);
-    isSubmitted.current = false;
-  };
 
   if (isLoading) {
     return (
@@ -374,7 +342,7 @@ export function SharedQuiz() {
                     <SelectValue placeholder="Choose a page" />
                   </SelectTrigger>
                   <SelectContent>
-                    {data?.quiz.pages.map((page) => (
+                    {data?.quiz.pages.map(page => (
                       <SelectItem key={page.id} value={page.id.toString()}>
                         {page.title}
                       </SelectItem>
@@ -406,26 +374,24 @@ export function SharedQuiz() {
     <div className="container mx-auto p-4 max-w-5xl">
       <Card>
         <CardContent className="pt-6">
-          {/* Timer UI - Only show if quiz is not submitted */}
-          {!showResults && !isSubmitted.current && (
-            <div className="fixed top-20 right-6 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-lg rounded-lg p-4 border">
-              <QuizTimer
-                duration={10}
-                breakInterval={10}
-                breakDuration={5}
-                onTimeUp={() => {
-                  if (!isSubmitted.current) {
-                    toast({
-                      title: "Time's Up!",
-                      description: "Your answers have been submitted.",
-                      variant: "destructive",
-                    });
-                    handleSubmitQuiz();
-                  }
-                }}
-              />
-            </div>
-          )}
+          {/* Timer UI */}
+          <div className="fixed top-20 right-6 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-lg rounded-lg p-4 border">
+            <QuizTimer
+              duration={1}
+              breakInterval={10}
+              breakDuration={5}
+              onTimeUp={() => {
+                if (!isSubmitted.current) {
+                  toast({
+                    title: "Time's Up!",
+                    description: "Your answers have been submitted.",
+                    variant: "destructive",
+                  });
+                  handleSubmitQuiz()
+                }
+              }}
+            />
+          </div>
 
           <div className="flex justify-between items-center mb-4">
             <div>
@@ -443,33 +409,16 @@ export function SharedQuiz() {
           {showResults && quizScore && currentPage && (
             <Card className="mb-6 border-2 border-primary">
               <CardContent className="pt-6">
-                <div className="flex justify-between items-start mb-6">
-                  <div>
-                    <h3 className="text-xl font-semibold mb-2">Results for {currentPage.title}</h3>
-                    <div className="space-y-2">
-                      <div className="text-lg">
-                        Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score / quizScore.total) * 100)}%)
-                      </div>
-                      <div className="text-sm text-gray-600">
-                        Time taken: {Math.floor(timeSpent / 60)}:{(timeSpent % 60).toString().padStart(2, '0')}
-                      </div>
-                    </div>
-                  </div>
-                  <Button
-                    onClick={handleRetakeQuiz}
-                    variant="outline"
-                    className="flex items-center gap-2"
-                  >
-                    <Clock className="w-4 h-4" />
-                    Retake Quiz
-                  </Button>
+                <h3 className="text-xl font-semibold mb-4">Results for {currentPage.title}</h3>
+                <div className="text-lg mb-4">
+                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score / quizScore.total) * 100)}%)
                 </div>
                 <div className="space-y-6">
-                  {currentPage.sections.map((section) => {
+                  {currentPage.sections.map(section => {
                     const currentSectionAnswers = sectionAnswers[section.id] || {};
                     const sectionScore = {
-                      correct: Object.values(currentSectionAnswers).filter((a) => a.isCorrect).length,
-                      total: Object.values(currentSectionAnswers).length,
+                      correct: Object.values(currentSectionAnswers).filter(a => a.isCorrect).length,
+                      total: Object.values(currentSectionAnswers).length
                     };
                     return (
                       <div key={section.id} className="border-t pt-4">
@@ -498,8 +447,8 @@ export function SharedQuiz() {
                     onClick={() => setCurrentSectionIndex(index)}
                     className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors
                       ${currentSectionIndex === index
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'border-gray-300 hover:border-gray-400'}`}
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'border-gray-300 hover:border-gray-400'}`}
                     disabled={showResults}
                   >
                     {index + 1}
