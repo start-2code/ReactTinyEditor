@@ -221,45 +221,50 @@ export function SharedQuiz() {
             }
           }
 
-          let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
-          selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
+          let selectClass = 'min-w-[160px] max-w-[200px] inline-block mx-1';
+          let wrapperStyle = 'display: inline-block; vertical-align: middle;';
+
+          if (submittedAnswer) {
+            selectClass += submittedAnswer.isCorrect ? ' border-green-500' : ' border-red-500';
+          }
 
           let feedbackMessage = '';
           let feedbackClass = 'ml-2 text-sm inline-block';
 
           if (submittedAnswer && quizScore) {
             if (submittedAnswer.value === '') {
-              selectClass += ' border-yellow-500';
               feedbackMessage = 'Please select an answer';
               feedbackClass += ' text-yellow-500';
             } else if (submittedAnswer.isCorrect) {
-              selectClass += ' border-green-500';
               feedbackMessage = 'Correct!';
               feedbackClass += ' text-green-500';
             } else {
-              selectClass += ' border-red-500';
               feedbackMessage = `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
               feedbackClass += ' text-red-500';
             }
           }
 
-          const options = allOptions.map((item: string) =>
-            `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
-          ).join('');
-
           dropdownIndex++;
 
-          return `
-            <select
-              id="${elementId}"
-              data-correct-answer="${label}"
-              class="${selectClass}"
-              ${quizScore && submittedAnswer ? 'disabled' : ''}
-            >
-              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
-              ${options}
-            </select>
-            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
+          const selectComponent = `
+            <div style="${wrapperStyle}" class="quiz-select-wrapper">
+              <div class="${selectClass}">
+                <select
+                  id="${elementId}"
+                  data-correct-answer="${label}"
+                  class="w-full p-2 rounded border"
+                  ${quizScore && submittedAnswer ? 'disabled' : ''}
+                >
+                  <option value="" ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
+                  ${allOptions.map((item: string) =>
+                    `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
+                  ).join('')}
+                </select>
+              </div>
+              ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}
+            </div>`;
+
+          return selectComponent;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
           return match;
