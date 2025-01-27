@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Trophy, Medal, Clock, User } from "lucide-react";
+import { Trophy, Medal, Clock, User, Loader2 } from "lucide-react";
 import type { SelectQuiz, SelectQuizAttempt } from "@db/schema";
 import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 
 interface LeaderboardEntry {
   username: string;
@@ -16,9 +17,11 @@ interface LeaderboardEntry {
 export function Leaderboard() {
   const [ws, setWs] = useState<WebSocket | null>(null);
   const [leaderboardData, setLeaderboardData] = useState<LeaderboardEntry[]>([]);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const { toast } = useToast();
 
   // Fetch initial leaderboard data
-  const { data: initialData } = useQuery<{ attempts: LeaderboardEntry[] }>({
+  const { data: initialData, isLoading, error } = useQuery<{ attempts: LeaderboardEntry[] }>({
     queryKey: ['/api/leaderboard'],
   });
 
@@ -29,40 +32,89 @@ export function Leaderboard() {
   }, [initialData]);
 
   useEffect(() => {
-    // Create WebSocket connection
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws/leaderboard`;
-    const websocket = new WebSocket(wsUrl);
+    let reconnectTimeout: NodeJS.Timeout;
+    let retryCount = 0;
+    const MAX_RETRIES = 5;
+    const RETRY_DELAY = 5000;
 
-    websocket.onopen = () => {
-      console.log('Connected to leaderboard WebSocket');
-    };
-
-    websocket.onmessage = (event) => {
-      const newAttempt = JSON.parse(event.data);
-      setLeaderboardData(prev => {
-        // Add new attempt and sort by score
-        const updated = [...prev, newAttempt].sort((a, b) => {
-          // Sort by score percentage (score/maxScore) in descending order
-          const aPercent = (a.score / a.maxScore) * 100;
-          const bPercent = (b.score / b.maxScore) * 100;
-          return bPercent - aPercent;
+    const connectWebSocket = () => {
+      if (retryCount >= MAX_RETRIES) {
+        toast({
+          title: "Connection Error",
+          description: "Unable to connect to real-time updates. Please refresh the page.",
+          variant: "destructive",
         });
-        // Keep only top 100 entries
-        return updated.slice(0, 100);
-      });
+        return;
+      }
+
+      try {
+        setIsConnecting(true);
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/ws/leaderboard`;
+        const websocket = new WebSocket(wsUrl);
+
+        websocket.onopen = () => {
+          retryCount = 0;
+          setIsConnecting(false);
+          toast({
+            title: "Connected",
+            description: "Real-time updates are now active",
+          });
+        };
+
+        websocket.onmessage = (event) => {
+          try {
+            const newAttempt = JSON.parse(event.data);
+            setLeaderboardData(prev => {
+              const updated = [...prev, newAttempt]
+                .sort((a, b) => {
+                  const aPercent = (a.score / a.maxScore) * 100;
+                  const bPercent = (b.score / b.maxScore) * 100;
+                  return bPercent - aPercent;
+                })
+                .slice(0, 100);
+              return updated;
+            });
+          } catch (error) {
+            console.error('Error processing WebSocket message:', error);
+          }
+        };
+
+        websocket.onerror = (error) => {
+          console.error('WebSocket error:', error);
+          setIsConnecting(false);
+        };
+
+        websocket.onclose = () => {
+          setIsConnecting(false);
+          retryCount++;
+          if (retryCount < MAX_RETRIES) {
+            reconnectTimeout = setTimeout(connectWebSocket, RETRY_DELAY);
+          }
+        };
+
+        setWs(websocket);
+      } catch (error) {
+        console.error('Error creating WebSocket:', error);
+        setIsConnecting(false);
+        retryCount++;
+        if (retryCount < MAX_RETRIES) {
+          reconnectTimeout = setTimeout(connectWebSocket, RETRY_DELAY);
+        }
+      }
     };
 
-    websocket.onerror = (error) => {
-      console.error('WebSocket error:', error);
-    };
-
-    setWs(websocket);
+    connectWebSocket();
 
     return () => {
-      websocket.close();
+      if (ws) {
+        ws.close();
+      }
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
+      }
     };
-  }, []);
+  }, [toast]);
 
   const getScoreColor = (score: number, maxScore: number) => {
     const percentage = (score / maxScore) * 100;
@@ -84,14 +136,50 @@ export function Leaderboard() {
     }
   };
 
+  if (isLoading) {
+    return (
+      <div className="container mx-auto p-4 max-w-5xl flex items-center justify-center min-h-[500px]">
+        <Loader2 className="w-8 h-8 animate-spin text-gray-500" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="container mx-auto p-4 max-w-5xl">
+        <Card className="border-red-200 bg-red-50">
+          <CardContent className="pt-6">
+            <h2 className="text-lg font-semibold text-red-700">Error Loading Leaderboard</h2>
+            <p className="text-red-600">{error.message}</p>
+            <Button
+              variant="outline"
+              className="mt-4"
+              onClick={() => window.location.reload()}
+            >
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto p-4 max-w-5xl">
       <Card>
         <CardContent className="pt-6">
-          <h1 className="text-2xl font-bold mb-6 flex items-center gap-2">
-            <Trophy className="w-8 h-8 text-yellow-400" />
-            Quiz Leaderboard
-          </h1>
+          <div className="flex items-center justify-between mb-6">
+            <h1 className="text-2xl font-bold flex items-center gap-2">
+              <Trophy className="w-8 h-8 text-yellow-400" />
+              Quiz Leaderboard
+            </h1>
+            {isConnecting && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Connecting...
+              </div>
+            )}
+          </div>
 
           <div className="space-y-4">
             {leaderboardData.map((entry, index) => (

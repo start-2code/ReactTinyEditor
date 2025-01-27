@@ -37,44 +37,93 @@ app.use((req, res, next) => {
   next();
 });
 
+async function startServer(port: number, maxRetries = 3): Promise<void> {
+  let currentTry = 0;
+
+  while (currentTry < maxRetries) {
+    try {
+      // Create HTTP server
+      const server = createServer(app);
+
+      // Register routes
+      registerRoutes(app);
+
+      // Error handling middleware
+      app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+        const status = err.status || err.statusCode || 500;
+        const message = err.message || "Internal Server Error";
+        res.status(status).json({ message });
+        throw err;
+      });
+
+      // Setup Vite in development
+      if (app.get("env") === "development") {
+        await setupVite(app, server);
+      } else {
+        serveStatic(app);
+      }
+
+      // Try to start server
+      await new Promise<void>((resolve, reject) => {
+        server.listen(port, "0.0.0.0")
+          .once('listening', () => {
+            log(`Server started successfully on port ${port}`);
+            resolve();
+          })
+          .once('error', (error: NodeJS.ErrnoException) => {
+            if (error.code === 'EADDRINUSE') {
+              log(`Port ${port} is in use, trying next port...`);
+              server.close();
+              reject(error);
+            } else {
+              reject(error);
+            }
+          });
+
+        // Set up graceful shutdown
+        const shutdown = () => {
+          log('Shutting down gracefully...');
+          server.close(() => {
+            log('Server closed');
+            process.exit(0);
+          });
+
+          // Force shutdown after 10 seconds
+          setTimeout(() => {
+            log('Forcing shutdown after timeout');
+            process.exit(1);
+          }, 10000);
+        };
+
+        process.on('SIGTERM', shutdown);
+        process.on('SIGINT', shutdown);
+      });
+
+      // If we reach here, server started successfully
+      return;
+
+    } catch (error) {
+      currentTry++;
+      if (error instanceof Error && 'code' in error && error.code === 'EADDRINUSE') {
+        if (currentTry === maxRetries) {
+          log(`Failed to start server after ${maxRetries} attempts`);
+          throw error;
+        }
+        // Try next port
+        port++;
+      } else {
+        // For other errors, throw immediately
+        throw error;
+      }
+    }
+  }
+}
+
+// Start server
 (async () => {
   try {
-    // Create HTTP server
-    const server = createServer(app);
-
-    // Register routes
-    registerRoutes(app);
-
-    // Error handling middleware
-    app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-      const status = err.status || err.statusCode || 500;
-      const message = err.message || "Internal Server Error";
-      res.status(status).json({ message });
-      throw err;
-    });
-
-    // Setup Vite in development
-    if (app.get("env") === "development") {
-      await setupVite(app, server);
-    } else {
-      serveStatic(app);
-    }
-
-    // Start server on port 5000
-    const PORT = 5000;
-    server.listen(PORT, "0.0.0.0", () => {
-      log(`Server started successfully on port ${PORT}`);
-    });
-
-    // Set up graceful shutdown
-    process.on('SIGTERM', () => {
-      log('SIGTERM received. Shutting down gracefully...');
-      server.close(() => {
-        log('Server closed');
-        process.exit(0);
-      });
-    });
-
+    const initialPort = 5000;
+    await startServer(initialPort);
   } catch (error) {
     log(`Fatal error starting server: ${error}`);
     process.exit(1);

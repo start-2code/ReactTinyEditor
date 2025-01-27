@@ -81,7 +81,8 @@ export function SharedQuiz() {
     return () => {
       if (timer) clearInterval(timer);
     };
-  }, [isTimerRunning, timeRemaining, showResults]);
+  //}, [isTimerRunning, timeRemaining, showResults]);
+    }, []);
 
   // Format time remaining
   const formatTime = (seconds: number) => {

@@ -11,7 +11,11 @@ export function registerRoutes(app: Express): Server {
   // Create WebSocket server
   const wss = new WebSocketServer({ 
     server: httpServer,
-    path: '/ws/leaderboard'
+    path: '/ws/leaderboard',
+    verifyClient: ({ req }) => {
+      // Skip verification for vite HMR requests
+      return !req.headers['sec-websocket-protocol']?.includes('vite-hmr');
+    }
   });
 
   // Store connected clients
@@ -19,9 +23,15 @@ export function registerRoutes(app: Express): Server {
 
   wss.on('connection', (ws) => {
     clients.add(ws);
+    console.log('Client connected to leaderboard WebSocket');
 
     ws.on('close', () => {
       clients.delete(ws);
+      console.log('Client disconnected from leaderboard WebSocket');
+    });
+
+    ws.on('error', (error) => {
+      console.error('WebSocket error:', error);
     });
   });
 
@@ -42,8 +52,16 @@ export function registerRoutes(app: Express): Server {
         orderBy: (quizAttempts, { desc }) => [desc(quizAttempts.createdAt)],
         limit: 100,
         with: {
-          user: true,
-          quiz: true,
+          user: {
+            columns: {
+              username: true
+            }
+          },
+          quiz: {
+            columns: {
+              title: true
+            }
+          }
         }
       });
 
@@ -366,10 +384,6 @@ export function registerRoutes(app: Express): Server {
       res.status(500).json({ message: 'Failed to update section' });
     }
   });
-
-
-  // Old quiz attempt endpoint - now replaced above
-  // app.post('/api/quiz-attempts', async (req, res) => { ... });
 
 
   // AI content generation endpoint
