@@ -16,7 +16,7 @@ interface QuizTimerProps {
 	duration?: number; // in minutes
 	breakInterval?: number; // in minutes
 	breakDuration?: number; // in minutes
-  stop?: boolean; // new prop to control timer externally
+  stop?: boolean;
 }
 
 export default function QuizTimer({
@@ -32,7 +32,7 @@ export default function QuizTimer({
 	const [isPaused, setIsPaused] = useState(false);
 
 	useEffect(() => {
-		if (isPaused || stop) return; // Stop timer if stop prop is true
+		if (stop || isPaused) return;
 
 		const timer = setInterval(() => {
 			setTimeLeft((prev) => {
@@ -44,18 +44,20 @@ export default function QuizTimer({
 				return prev - 1;
 			});
 
-			setTimeSinceBreak((prev) => {
-				if (prev >= breakInterval * 60) {
-					setShowBreakDialog(true);
-					setIsPaused(true);
-					return 0;
-				}
-				return prev + 1;
-			});
+			if (!stop) { // Only update break time if timer isn't stopped
+				setTimeSinceBreak((prev) => {
+					if (prev >= breakInterval * 60) {
+						setShowBreakDialog(true);
+						setIsPaused(true);
+						return 0;
+					}
+					return prev + 1;
+				});
+			}
 		}, 1000);
 
 		return () => clearInterval(timer);
-	}, [breakInterval, onTimeUp, isPaused, stop]); // Add stop to dependencies
+	}, [breakInterval, onTimeUp, isPaused, stop]);
 
 	const formatTime = (seconds: number) => {
 		const minutes = Math.floor(seconds / 60);

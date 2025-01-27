@@ -53,7 +53,7 @@ export function SharedQuiz() {
   const [showResults, setShowResults] = useState(false);
 
   // Timer states
-  const QUIZ_DURATION = 600; // 10 minutes in seconds
+  const QUIZ_DURATION = 10; 
   const [timeRemaining, setTimeRemaining] = useState(QUIZ_DURATION);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
@@ -63,12 +63,7 @@ export function SharedQuiz() {
   // Timer effect
 
 
-  // Format time remaining
-  const formatTime = (seconds: number) => {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
-  };
+
 
   // Calculate progress percentage
   const progressPercentage = ((QUIZ_DURATION - timeRemaining) / QUIZ_DURATION) * 100;
@@ -155,7 +150,7 @@ export function SharedQuiz() {
 
     let totalScore = 0;
     let totalQuestions = 0;
-    let timer: NodeJS.Timeout;
+    let timer;
     clearInterval(timer);
     // Calculate scores for all sections
     currentPage.sections.forEach(section => {
@@ -169,7 +164,7 @@ export function SharedQuiz() {
     setQuizScore({ score: totalScore, total: totalQuestions });
     setSectionAnswers(allAnswers);
     setShowResults(true);
-    isSubmitted.current=true;
+    isSubmitted.current = true;
     // Update leaderboard via WebSocket
 
 
@@ -353,7 +348,7 @@ export function SharedQuiz() {
 
               <div className="text-sm text-gray-600 mb-4">
                 <Clock className="inline-block mr-2 h-4 w-4" />
-                Time limit: {formatTime(QUIZ_DURATION)}
+                Time limit: {QUIZ_DURATION}
               </div>
 
               <Button
@@ -380,7 +375,7 @@ export function SharedQuiz() {
               duration={QUIZ_DURATION}
               breakInterval={10}
               breakDuration={5}
-              stop={isSubmitted.current}
+              stop={isSubmitted.current || showResults}
               onTimeUp={() => {
                 if (!isSubmitted.current) {
                   toast({
