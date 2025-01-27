@@ -56,6 +56,7 @@ export function SharedQuiz() {
   const QUIZ_DURATION = 600; // 10 minutes in seconds
   const [timeRemaining, setTimeRemaining] = useState(QUIZ_DURATION);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [timeSpent, setTimeSpent] = useState(QUIZ_DURATION);
 
   const { toast } = useToast();
   // Add ref to track if quiz has been submitted
@@ -80,8 +81,7 @@ export function SharedQuiz() {
     return () => {
       if (timer) clearInterval(timer);
     };
-  //}, [isTimerRunning, timeRemaining, showResults]);
-  }, []);
+  }, [isTimerRunning, timeRemaining, showResults]);
 
   // Format time remaining
   const formatTime = (seconds: number) => {
@@ -167,6 +167,10 @@ export function SharedQuiz() {
     const finalSectionAnswers = collectCurrentSectionAnswers();
     if (!finalSectionAnswers) return;
 
+    // Calculate time spent on quiz
+    setTimeSpent(QUIZ_DURATION - timeRemaining);
+    setIsTimerRunning(false);
+
     // Combine all section answers including the final section
     const allAnswers = {
       ...sectionAnswers,
@@ -188,9 +192,7 @@ export function SharedQuiz() {
     setQuizScore({ score: totalScore, total: totalQuestions });
     setSectionAnswers(allAnswers);
     setShowResults(true);
-    isSubmitted.current=true;
-    // Update leaderboard via WebSocket
-
+    isSubmitted.current = true;
 
     toast({
       title: "Quiz Submitted",
@@ -393,24 +395,26 @@ export function SharedQuiz() {
     <div className="container mx-auto p-4 max-w-5xl">
       <Card>
         <CardContent className="pt-6">
-          {/* Timer UI */}
-          <div className="fixed top-20 right-6 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-lg rounded-lg p-4 border">
-            <QuizTimer
-              duration={10}
-              breakInterval={10}
-              breakDuration={5}
-              onTimeUp={() => {
-                if (!isSubmitted.current) {
-                  toast({
-                    title: "Time's Up!",
-                    description: "Your answers have been submitted.",
-                    variant: "destructive",
-                  });
-                  handleSubmitQuiz()
-                }
-              }}
-            />
-          </div>
+          {/* Timer UI - Only show if quiz is not submitted */}
+          {!showResults && (
+            <div className="fixed top-20 right-6 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-lg rounded-lg p-4 border">
+              <QuizTimer
+                duration={10}
+                breakInterval={10}
+                breakDuration={5}
+                onTimeUp={() => {
+                  if (!isSubmitted.current) {
+                    toast({
+                      title: "Time's Up!",
+                      description: "Your answers have been submitted.",
+                      variant: "destructive",
+                    });
+                    handleSubmitQuiz();
+                  }
+                }}
+              />
+            </div>
+          )}
 
           <div className="flex justify-between items-center mb-4">
             <div>
@@ -429,8 +433,13 @@ export function SharedQuiz() {
             <Card className="mb-6 border-2 border-primary">
               <CardContent className="pt-6">
                 <h3 className="text-xl font-semibold mb-4">Results for {currentPage.title}</h3>
-                <div className="text-lg mb-4">
-                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score / quizScore.total) * 100)}%)
+                <div className="space-y-2 mb-6">
+                  <div className="text-lg">
+                    Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score / quizScore.total) * 100)}%)
+                  </div>
+                  <div className="text-sm text-gray-600">
+                    Time taken: {Math.floor(timeSpent / 60)}:{(timeSpent % 60).toString().padStart(2, '0')}
+                  </div>
                 </div>
                 <div className="space-y-6">
                   {currentPage.sections.map(section => {
