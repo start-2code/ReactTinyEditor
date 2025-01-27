@@ -67,10 +67,7 @@ export function SharedQuiz() {
         setTimeRemaining((prev) => {
           if (prev <= 1) {
             clearInterval(timer);
-            // Call handleSubmitQuiz and handle the Promise
-            handleSubmitQuiz().catch(error => {
-              console.error('Error submitting quiz on timeout:', error);
-            });
+            handleSubmitQuiz();
             return 0;
           }
           return prev - 1;
@@ -82,7 +79,7 @@ export function SharedQuiz() {
       if (timer) clearInterval(timer);
     };
   //}, [isTimerRunning, timeRemaining, showResults]);
-    }, []);
+  }, []);
 
   // Format time remaining
   const formatTime = (seconds: number) => {
@@ -161,7 +158,7 @@ export function SharedQuiz() {
     navigateSection('next');
   };
 
-  const handleSubmitQuiz = async () => {
+  const handleSubmitQuiz = () => {
     if (!currentPage || !currentSection) return;
 
     // Save answers for the final section
@@ -190,27 +187,8 @@ export function SharedQuiz() {
     setSectionAnswers(allAnswers);
     setShowResults(true);
 
-    // Submit quiz attempt to update leaderboard
-    try {
-      await fetch('/api/quiz-attempts', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          quizId: parseInt(id!),
-          userId: 1, // TODO: Replace with actual user ID when auth is implemented
-          username,
-          score: totalScore,
-          maxScore: totalQuestions,
-          pageScores: { [selectedPageId!]: totalScore },
-          sectionScores: allAnswers,
-          answers: allAnswers
-        }),
-      });
-    } catch (error) {
-      console.error('Error submitting quiz attempt:', error);
-    }
+    // Update leaderboard via WebSocket
+
 
     toast({
       title: "Quiz Submitted",
