@@ -111,6 +111,7 @@ export function SharedQuiz() {
     const finalAnswers = collectCurrentSectionAnswers();
     if (!finalAnswers || !currentSection) return;
 
+    // Create a new object to store all section answers
     const allAnswers = {
       ...sectionAnswers,
       [currentSection.id]: finalAnswers
@@ -119,16 +120,16 @@ export function SharedQuiz() {
     let totalScore = 0;
     let totalQuestions = 0;
 
-    // Only calculate score for sections in the selected page
-    Object.entries(allAnswers).forEach(([sectionId, sectionData]) => {
-      // Check if this section belongs to the selected page
-      if (currentPage?.sections.some(section => section.id === parseInt(sectionId))) {
-        Object.values(sectionData).forEach(answer => {
+    if (currentPage) {
+      // Iterate through all sections in the current page
+      currentPage.sections.forEach(section => {
+        const sectionAnswers = allAnswers[section.id] || {};
+        Object.values(sectionAnswers).forEach(answer => {
           if (answer.isCorrect) totalScore++;
           totalQuestions++;
         });
-      }
-    });
+      });
+    }
 
     setQuizScore({ score: totalScore, total: totalQuestions });
     setSectionAnswers(allAnswers);
