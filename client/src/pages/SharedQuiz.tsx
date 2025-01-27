@@ -67,7 +67,10 @@ export function SharedQuiz() {
         setTimeRemaining((prev) => {
           if (prev <= 1) {
             clearInterval(timer);
-            handleSubmitQuiz();
+            // Call handleSubmitQuiz and handle the Promise
+            handleSubmitQuiz().catch(error => {
+              console.error('Error submitting quiz on timeout:', error);
+            });
             return 0;
           }
           return prev - 1;
@@ -78,7 +81,7 @@ export function SharedQuiz() {
     return () => {
       if (timer) clearInterval(timer);
     };
-  }, []);
+  }, [isTimerRunning, timeRemaining, showResults]);
 
   // Format time remaining
   const formatTime = (seconds: number) => {
@@ -157,7 +160,7 @@ export function SharedQuiz() {
     navigateSection('next');
   };
 
-  const handleSubmitQuiz = () => {
+  const handleSubmitQuiz = async () => {
     if (!currentPage || !currentSection) return;
 
     // Save answers for the final section
