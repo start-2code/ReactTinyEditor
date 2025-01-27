@@ -222,6 +222,7 @@ export function SharedQuiz() {
             allOptions.push(label);
           }
 
+          // Only randomize if we haven't submitted answers for this section
           if (randomize && !submittedAnswer) {
             for (let i = allOptions.length - 1; i > 0; i--) {
               const j = Math.floor(Math.random() * (i + 1));
@@ -235,7 +236,7 @@ export function SharedQuiz() {
           let feedbackMessage = '';
           let feedbackClass = 'ml-2 text-sm inline-block';
 
-          if (submittedAnswer && quizScore) {
+          if (submittedAnswer && showResults) {
             if (submittedAnswer.value === '') {
               selectClass += ' border-yellow-500';
               feedbackMessage = 'Please select an answer';
@@ -262,7 +263,7 @@ export function SharedQuiz() {
               id="${elementId}"
               data-correct-answer="${label}"
               class="${selectClass}"
-              ${quizScore && submittedAnswer ? 'disabled' : ''}
+              ${showResults ? 'disabled' : ''}
             >
               <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
               ${options}
