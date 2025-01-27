@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Leaderboard } from "@/components/Leaderboard";
 
 interface Quiz {
   id: number;
@@ -185,9 +186,26 @@ export function SharedQuiz() {
     setSectionAnswers(allAnswers);
     setShowResults(true);
 
+    // Update leaderboard via WebSocket
+    if (id) {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${protocol}//${window.location.host}?quizId=${id}`);
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({
+          type: 'leaderboard_update',
+          quizId: parseInt(id),
+          displayName: username,
+          score: totalScore,
+          maxScore: totalQuestions,
+          completionTime: QUIZ_DURATION - timeRemaining
+        }));
+      };
+    }
+
     toast({
-      title: "Quiz Page Submitted",
-      description: `Your score for ${currentPage.title}: ${totalScore}/${totalQuestions}`,
+      title: "Quiz Submitted",
+      description: `Your score: ${totalScore}/${totalQuestions}`,
     });
   };
 
@@ -346,8 +364,8 @@ export function SharedQuiz() {
 
               <div>
                 <p className="mb-2">Select a page to complete:</p>
-                <Select 
-                  value={selectedPageId?.toString()} 
+                <Select
+                  value={selectedPageId?.toString()}
                   onValueChange={(value) => setSelectedPageId(parseInt(value))}
                 >
                   <SelectTrigger className="max-w-xs">
@@ -377,6 +395,9 @@ export function SharedQuiz() {
             </div>
           </CardContent>
         </Card>
+        {id && <div className="mt-6">
+          <Leaderboard quizId={parseInt(id)} />
+        </div>}
       </div>
     );
   }
@@ -398,13 +419,13 @@ export function SharedQuiz() {
                 Time remaining
               </span>
             </div>
-            <Progress 
-              value={progressPercentage} 
+            <Progress
+              value={progressPercentage}
               className={`h-2 ${
-                timeRemaining < 60 
-                  ? 'bg-red-100 [&>div]:bg-red-500' 
-                  : timeRemaining < 180 
-                    ? 'bg-yellow-100 [&>div]:bg-yellow-500' 
+                timeRemaining < 60
+                  ? 'bg-red-100 [&>div]:bg-red-500'
+                  : timeRemaining < 180
+                    ? 'bg-yellow-100 [&>div]:bg-yellow-500'
                     : ''
               }`}
             />
@@ -428,7 +449,7 @@ export function SharedQuiz() {
               <CardContent className="pt-6">
                 <h3 className="text-xl font-semibold mb-4">Results for {currentPage.title}</h3>
                 <div className="text-lg mb-4">
-                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score/quizScore.total) * 100)}%)
+                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score / quizScore.total) * 100)}%)
                 </div>
                 <div className="space-y-6">
                   {currentPage.sections.map(section => {
@@ -442,10 +463,10 @@ export function SharedQuiz() {
                         <h4 className="font-medium mb-2">
                           {section.title} - Score: {sectionScore.correct}/{sectionScore.total}
                         </h4>
-                        <div 
+                        <div
                           className="prose max-w-none"
                           data-section-id={section.id}
-                          dangerouslySetInnerHTML={{ __html: transformContent(section.content, section.id) }} 
+                          dangerouslySetInnerHTML={{ __html: transformContent(section.content, section.id) }}
                         />
                       </div>
                     );
@@ -463,8 +484,8 @@ export function SharedQuiz() {
                     key={section.id}
                     onClick={() => setCurrentSectionIndex(index)}
                     className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors
-                      ${currentSectionIndex === index 
-                        ? 'bg-primary text-primary-foreground border-primary' 
+                      ${currentSectionIndex === index
+                        ? 'bg-primary text-primary-foreground border-primary'
                         : 'border-gray-300 hover:border-gray-400'}`}
                     disabled={showResults}
                   >
@@ -475,10 +496,10 @@ export function SharedQuiz() {
 
               <div className="mb-6">
                 <h3 className="text-lg font-medium mb-2">{currentSection.title}</h3>
-                <div 
+                <div
                   className="prose max-w-none"
                   data-section-id={currentSection.id}
-                  dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content, currentSection.id) }} 
+                  dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content, currentSection.id) }}
                 />
               </div>
 
@@ -494,8 +515,8 @@ export function SharedQuiz() {
                 </Button>
 
                 <Button
-                  onClick={currentSectionIndex === currentPage.sections.length - 1 
-                    ? handleSubmitQuiz 
+                  onClick={currentSectionIndex === currentPage.sections.length - 1
+                    ? handleSubmitQuiz
                     : handleSubmitSection}
                   className="flex items-center gap-2"
                 >
@@ -518,6 +539,11 @@ export function SharedQuiz() {
           )}
         </CardContent>
       </Card>
+      {showResults && quizScore && id && (
+        <div className="mt-6">
+          <Leaderboard quizId={parseInt(id)} />
+        </div>
+      )}
     </div>
   );
 }

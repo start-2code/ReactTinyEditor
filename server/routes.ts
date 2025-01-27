@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { setupWebSocket } from "./websocket";
 import { db } from "@db";
 import { quizzes, pages, sections } from "@db/schema";
 import { eq, desc, asc } from "drizzle-orm";
@@ -400,5 +401,9 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  return createServer(app);
+  // Create HTTP server and setup WebSocket
+  const server = createServer(app);
+  setupWebSocket(server);
+
+  return server;
 }

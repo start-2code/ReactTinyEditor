@@ -62,6 +62,17 @@ export const quizAttempts = pgTable("quiz_attempts", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Leaderboard entries for real-time scoring
+export const leaderboard = pgTable("leaderboard", {
+  id: serial("id").primaryKey(),
+  quizId: integer("quiz_id").references(() => quizzes.id, { onDelete: 'cascade' }).notNull(),
+  displayName: text("display_name").notNull(),
+  score: integer("score").notNull(),
+  maxScore: integer("max_score").notNull(),
+  completionTime: integer("completion_time").notNull(), // Time taken in seconds
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Define relationships
 export const userRelations = relations(users, ({ many }) => ({
   quizzes: many(quizzes),
@@ -75,6 +86,7 @@ export const quizRelations = relations(quizzes, ({ one, many }) => ({
   }),
   pages: many(pages),
   attempts: many(quizAttempts),
+  leaderboardEntries: many(leaderboard),
 }));
 
 export const pageRelations = relations(pages, ({ one, many }) => ({
@@ -103,6 +115,13 @@ export const quizAttemptRelations = relations(quizAttempts, ({ one }) => ({
   }),
 }));
 
+export const leaderboardRelations = relations(leaderboard, ({ one }) => ({
+  quiz: one(quizzes, {
+    fields: [leaderboard.quizId],
+    references: [quizzes.id],
+  }),
+}));
+
 // Schemas for validation 
 export const insertUserSchema = createInsertSchema(users);
 export const selectUserSchema = createSelectSchema(users);
@@ -114,6 +133,8 @@ export const insertSectionSchema = createInsertSchema(sections);
 export const selectSectionSchema = createSelectSchema(sections);
 export const insertQuizAttemptSchema = createInsertSchema(quizAttempts);
 export const selectQuizAttemptSchema = createSelectSchema(quizAttempts);
+export const insertLeaderboardSchema = createInsertSchema(leaderboard);
+export const selectLeaderboardSchema = createSelectSchema(leaderboard);
 
 // Types
 export type InsertUser = typeof users.$inferInsert;
@@ -126,3 +147,5 @@ export type InsertSection = typeof sections.$inferInsert;
 export type SelectSection = typeof sections.$inferSelect;
 export type InsertQuizAttempt = typeof quizAttempts.$inferInsert;
 export type SelectQuizAttempt = typeof quizAttempts.$inferSelect;
+export type InsertLeaderboard = typeof leaderboard.$inferInsert;
+export type SelectLeaderboard = typeof leaderboard.$inferSelect;
