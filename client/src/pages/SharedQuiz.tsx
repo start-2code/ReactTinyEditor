@@ -14,69 +14,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import ReactDOM from 'react-dom/client';
 
-// Previous interfaces remain unchanged...
 
-function QuizDropdown({ 
-  id, 
-  items, 
-  correctAnswer, 
-  value, 
-  onChange, 
-  isDisabled,
-  submittedAnswer 
-}: {
-  id: string;
-  items: string[];
-  correctAnswer: string;
+interface Quiz {
+  id: number;
+  title: string;
+  content: string;
+  pages: Array<{
+    id: number;
+    title: string;
+    sections: Array<{
+      id: number;
+      title: string;
+      content: string;
+    }>;
+  }>;
+}
+
+interface Answer {
   value: string;
-  onChange: (value: string) => void;
-  isDisabled?: boolean;
-  submittedAnswer?: Answer;
-}) {
-  const getFeedback = () => {
-    if (!submittedAnswer) return null;
+  isCorrect: boolean;
+  correctAnswer: string;
+}
 
-    if (submittedAnswer.value === '') {
-      return <span className="ml-2 text-sm text-yellow-500">Please select an answer</span>;
-    }
-    if (submittedAnswer.isCorrect) {
-      return <span className="ml-2 text-sm text-green-500">Correct!</span>;
-    }
-    return (
-      <span className="ml-2 text-sm text-red-500">
-        Incorrect. The correct answer was: {submittedAnswer.correctAnswer}
-      </span>
-    );
-  };
-
-  return (
-    <span className="inline-flex items-center gap-2">
-      <Select
-        value={value}
-        onValueChange={onChange}
-        disabled={isDisabled}
-      >
-        <SelectTrigger 
-          className={`w-[200px] ${
-            submittedAnswer?.isCorrect ? 'border-green-500' : 
-            submittedAnswer?.value ? 'border-red-500' : ''
-          }`}
-        >
-          <SelectValue placeholder="Select..." />
-        </SelectTrigger>
-        <SelectContent>
-          {items.map((item) => (
-            <SelectItem key={item} value={item}>
-              {item}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {getFeedback()}
-    </span>
-  );
+interface SectionAnswers {
+  [key: string]: Answer;
 }
 
 export function SharedQuiz() {
@@ -161,15 +123,22 @@ export function SharedQuiz() {
     const sectionElement = document.querySelector(`[data-section-id="${currentSection.id}"]`);
     if (!sectionElement) return null;
 
+    const selects = sectionElement.querySelectorAll('select[data-correct-answer]');
     const answers: SectionAnswers = {};
-    const dropdowns = sectionElement.querySelectorAll('[data-dropdown]');
-    dropdowns.forEach(dropdown => {
-      const id = dropdown.id;
-      const value = dropdownValues[id] || '';
-      const correctAnswer = dropdown.getAttribute('data-correct-answer') || '';
-      const isCorrect = value === correctAnswer;
-      answers[id] = { value, isCorrect, correctAnswer };
+
+    selects.forEach((select: Element) => {
+      const elementId = select.id;
+      const correctAnswer = select.getAttribute('data-correct-answer') || '';
+      const selectedValue = (select as HTMLSelectElement).value;
+      const isCorrect = selectedValue === correctAnswer;
+
+      answers[elementId] = {
+        value: selectedValue,
+        isCorrect,
+        correctAnswer
+      };
     });
+
     return answers;
   };
 
@@ -217,13 +186,14 @@ export function SharedQuiz() {
     setSectionAnswers(allAnswers);
     setShowResults(true);
 
+    // Update leaderboard via WebSocket
+
+
     toast({
-      title: "Quiz Page Submitted",
-      description: `Your score for ${currentPage.title}: ${totalScore}/${totalQuestions}`,
+      title: "Quiz Submitted",
+      description: `Your score: ${totalScore}/${totalQuestions}`,
     });
   };
-
-  const [dropdownValues, setDropdownValues] = useState<Record<string, string>>({});
 
   const transformContent = (htmlContent: string, sectionId: number) => {
     let dropdownIndex = 0;
@@ -255,9 +225,45 @@ export function SharedQuiz() {
             }
           }
 
+          let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
+          selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
+
+          let feedbackMessage = '';
+          let feedbackClass = 'ml-2 text-sm inline-block';
+
+          if (submittedAnswer && quizScore) {
+            if (submittedAnswer.value === '') {
+              selectClass += ' border-yellow-500';
+              feedbackMessage = 'Please select an answer';
+              feedbackClass += ' text-yellow-500';
+            } else if (submittedAnswer.isCorrect) {
+              selectClass += ' border-green-500';
+              feedbackMessage = 'Correct!';
+              feedbackClass += ' text-green-500';
+            } else {
+              selectClass += ' border-red-500';
+              feedbackMessage = `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
+              feedbackClass += ' text-red-500';
+            }
+          }
+
+          const options = allOptions.map((item: string) =>
+            `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
+          ).join('');
+
           dropdownIndex++;
 
-          return `<span id="${elementId}" data-items='${JSON.stringify(allOptions)}' data-correct-answer="${label}" data-dropdown></span>`;
+          return `
+            <select
+              id="${elementId}"
+              data-correct-answer="${label}"
+              class="${selectClass}"
+              ${quizScore && submittedAnswer ? 'disabled' : ''}
+            >
+              <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
+              ${options}
+            </select>
+            ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}`;
         } catch (error) {
           console.error('Error parsing dropdown items:', error);
           return match;
@@ -267,45 +273,6 @@ export function SharedQuiz() {
 
     return transformedContent;
   };
-
-  useEffect(() => {
-    if (!currentSection) return;
-
-    const sectionElement = document.querySelector(`[data-section-id="${currentSection.id}"]`);
-    if (!sectionElement) return;
-
-    const dropdowns = sectionElement.querySelectorAll('[data-dropdown]');
-    dropdowns.forEach((dropdown) => {
-      const elementId = dropdown.id;
-      const items = JSON.parse(dropdown.getAttribute('data-items') || '[]');
-      const correctAnswer = dropdown.getAttribute('data-correct-answer') || '';
-      const currentValue = dropdownValues[elementId] || '';
-
-      const root = document.createElement('div');
-      root.id = `root-${elementId}`;
-      dropdown.replaceWith(root);
-
-      const updateDropdownValue = (value: string) => {
-        setDropdownValues(prev => ({
-          ...prev,
-          [elementId]: value
-        }));
-      };
-
-      ReactDOM.createRoot(root).render(
-        <QuizDropdown
-          id={elementId}
-          items={items}
-          correctAnswer={correctAnswer}
-          value={currentValue}
-          onChange={updateDropdownValue}
-          isDisabled={!!quizScore}
-          submittedAnswer={sectionAnswers[currentSection.id]?.[elementId]}
-        />
-      );
-    });
-  }, [currentSection, dropdownValues, sectionAnswers, quizScore]);
-
   const queryClient = useQueryClient();
 
   const deleteMutation = useMutation({
@@ -383,8 +350,8 @@ export function SharedQuiz() {
 
               <div>
                 <p className="mb-2">Select a page to complete:</p>
-                <Select 
-                  value={selectedPageId?.toString()} 
+                <Select
+                  value={selectedPageId?.toString()}
                   onValueChange={(value) => setSelectedPageId(parseInt(value))}
                 >
                   <SelectTrigger className="max-w-xs">
@@ -414,6 +381,7 @@ export function SharedQuiz() {
             </div>
           </CardContent>
         </Card>
+
       </div>
     );
   }
@@ -435,13 +403,13 @@ export function SharedQuiz() {
                 Time remaining
               </span>
             </div>
-            <Progress 
-              value={progressPercentage} 
+            <Progress
+              value={progressPercentage}
               className={`h-2 ${
-                timeRemaining < 60 
-                  ? 'bg-red-100 [&>div]:bg-red-500' 
-                  : timeRemaining < 180 
-                    ? 'bg-yellow-100 [&>div]:bg-yellow-500' 
+                timeRemaining < 60
+                  ? 'bg-red-100 [&>div]:bg-red-500'
+                  : timeRemaining < 180
+                    ? 'bg-yellow-100 [&>div]:bg-yellow-500'
                     : ''
               }`}
             />
@@ -465,7 +433,7 @@ export function SharedQuiz() {
               <CardContent className="pt-6">
                 <h3 className="text-xl font-semibold mb-4">Results for {currentPage.title}</h3>
                 <div className="text-lg mb-4">
-                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score/quizScore.total) * 100)}%)
+                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score / quizScore.total) * 100)}%)
                 </div>
                 <div className="space-y-6">
                   {currentPage.sections.map(section => {
@@ -479,10 +447,10 @@ export function SharedQuiz() {
                         <h4 className="font-medium mb-2">
                           {section.title} - Score: {sectionScore.correct}/{sectionScore.total}
                         </h4>
-                        <div 
+                        <div
                           className="prose max-w-none"
                           data-section-id={section.id}
-                          dangerouslySetInnerHTML={{ __html: transformContent(section.content, section.id) }} 
+                          dangerouslySetInnerHTML={{ __html: transformContent(section.content, section.id) }}
                         />
                       </div>
                     );
@@ -500,8 +468,8 @@ export function SharedQuiz() {
                     key={section.id}
                     onClick={() => setCurrentSectionIndex(index)}
                     className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors
-                      ${currentSectionIndex === index 
-                        ? 'bg-primary text-primary-foreground border-primary' 
+                      ${currentSectionIndex === index
+                        ? 'bg-primary text-primary-foreground border-primary'
                         : 'border-gray-300 hover:border-gray-400'}`}
                     disabled={showResults}
                   >
@@ -512,10 +480,10 @@ export function SharedQuiz() {
 
               <div className="mb-6">
                 <h3 className="text-lg font-medium mb-2">{currentSection.title}</h3>
-                <div 
+                <div
                   className="prose max-w-none"
                   data-section-id={currentSection.id}
-                  dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content, currentSection.id) }} 
+                  dangerouslySetInnerHTML={{ __html: transformContent(currentSection.content, currentSection.id) }}
                 />
               </div>
 
@@ -531,8 +499,8 @@ export function SharedQuiz() {
                 </Button>
 
                 <Button
-                  onClick={currentSectionIndex === currentPage.sections.length - 1 
-                    ? handleSubmitQuiz 
+                  onClick={currentSectionIndex === currentPage.sections.length - 1
+                    ? handleSubmitQuiz
                     : handleSubmitSection}
                   className="flex items-center gap-2"
                 >
@@ -555,6 +523,7 @@ export function SharedQuiz() {
           )}
         </CardContent>
       </Card>
+
     </div>
   );
 }
