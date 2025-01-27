@@ -59,7 +59,16 @@ export function SharedQuiz() {
   const currentSection = currentPage?.sections[currentSectionIndex];
 
   const navigateSection = (direction: 'prev' | 'next') => {
-    if (!currentPage) return;
+    if (!currentPage || !currentSection) return;
+
+    // Always save current section's answers before navigation
+    const currentAnswers = collectCurrentSectionAnswers();
+    if (currentAnswers) {
+      setSectionAnswers(prev => ({
+        ...prev,
+        [currentSection.id]: currentAnswers
+      }));
+    }
 
     if (direction === 'next' && currentSectionIndex < currentPage.sections.length - 1) {
       setCurrentSectionIndex(prev => prev + 1);
@@ -94,8 +103,10 @@ export function SharedQuiz() {
   };
 
   const handleSubmitSection = () => {
+    if (!currentSection) return;
+
     const answers = collectCurrentSectionAnswers();
-    if (!answers || !currentSection) return;
+    if (!answers) return;
 
     // Update the sectionAnswers state with the current section's answers
     setSectionAnswers(prev => ({
@@ -103,28 +114,26 @@ export function SharedQuiz() {
       [currentSection.id]: answers
     }));
 
-    if (currentSectionIndex < (currentPage?.sections.length || 0) - 1) {
-      navigateSection('next');
-    }
+    navigateSection('next');
   };
 
   const handleSubmitQuiz = () => {
     if (!currentPage || !currentSection) return;
 
-    // Collect answers for the current section
-    const currentAnswers = collectCurrentSectionAnswers();
-    if (!currentAnswers) return;
+    // Save answers for the final section
+    const finalSectionAnswers = collectCurrentSectionAnswers();
+    if (!finalSectionAnswers) return;
 
-    // Combine all section answers including the current section
+    // Combine all section answers including the final section
     const allAnswers = {
       ...sectionAnswers,
-      [currentSection.id]: currentAnswers
+      [currentSection.id]: finalSectionAnswers
     };
 
     let totalScore = 0;
     let totalQuestions = 0;
 
-    // Calculate scores for all sections in the current page
+    // Calculate scores for all sections
     currentPage.sections.forEach(section => {
       const sectionResponses = allAnswers[section.id] || {};
       Object.values(sectionResponses).forEach(answer => {
@@ -133,7 +142,6 @@ export function SharedQuiz() {
       });
     });
 
-    // Update the UI with final results
     setQuizScore({ score: totalScore, total: totalQuestions });
     setSectionAnswers(allAnswers);
     setShowResults(true);
