@@ -347,5 +347,58 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Add section reorder endpoint
+  app.put('/api/sections/:id/reorder', async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { newIndex } = req.body;
+
+      if (isNaN(id)) {
+        return res.status(400).json({ message: 'Invalid section ID' });
+      }
+
+      // First, get the section to find its pageId
+      const section = await db.query.sections.findFirst({
+        where: eq(sections.id, id)
+      });
+
+      if (!section) {
+        return res.status(404).json({ message: 'Section not found' });
+      }
+
+      // Get all sections for this page
+      const pageSections = await db.query.sections.findMany({
+        where: eq(sections.pageId, section.pageId),
+        orderBy: (sections, { asc }) => [asc(sections.orderIndex)]
+      });
+
+      // Update order indices
+      const updates = pageSections.map((s, index) => {
+        let newOrderIndex = index;
+        if (index === newIndex) {
+          // This is where we want to move the dragged section
+          return db.update(sections)
+            .set({ orderIndex: index })
+            .where(eq(sections.id, id));
+        } else if (s.id === id) {
+          // Skip the dragged section as it's handled above
+          return Promise.resolve();
+        } else {
+          // Update other sections' order indices
+          return db.update(sections)
+            .set({ orderIndex: index })
+            .where(eq(sections.id, s.id));
+        }
+      });
+
+      await Promise.all(updates.filter(Boolean));
+
+      res.json({ message: 'Section reordered successfully' });
+    } catch (error) {
+      console.error('Error reordering section:', error);
+      res.status(500).json({ message: 'Failed to reorder section' });
+    }
+  });
+
   return createServer(app);
 }

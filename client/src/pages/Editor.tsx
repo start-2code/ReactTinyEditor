@@ -2,11 +2,12 @@ import { useState, useRef, useEffect } from 'react';
 import { Editor as TinyMCEEditor } from '@tinymce/tinymce-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Eye, Save, Edit2, CheckCircle, Loader2, Plus, ChevronLeft, ChevronRight, Wand2, Trash2 } from 'lucide-react';
+import { Eye, Save, Edit2, CheckCircle, Loader2, Plus, ChevronLeft, ChevronRight, Wand2, Trash2, GripVertical } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import type { SelectQuiz } from "@db/schema";
+import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
 import {
   Dialog,
   DialogContent,
@@ -20,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { useParams } from "wouter";
 import { Textarea } from "@/components/ui/textarea";
 import OpenAI from 'openai';
+
 // Initialize OpenAI client with proper environment variable access
 const openai = new OpenAI({
   apiKey: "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",
@@ -92,7 +94,6 @@ export function Editor() {
       setQuizTitleInput(quizData.quiz.title || '');
       setCurrentQuizId(quizData.quiz.id);
 
-
       // Handle page state updates
       if (quizData.quiz.pages && quizData.quiz.pages.length > 0) {
         // If we have a current page, try to find it in the new data
@@ -121,9 +122,7 @@ export function Editor() {
     } else if (!currentSection) {
       setContent('');
       setCurrentQuizId(null);
-
     }
-
   }, [currentSection]);
 
   // Page creation mutation
@@ -280,7 +279,39 @@ export function Editor() {
     },
   });
 
-  // Save quiz title
+  // Add reorder mutation
+  const reorderMutation = useMutation({
+    mutationFn: async ({ sectionId, newIndex }: { sectionId: number; newIndex: number }) => {
+      const response = await fetch(`/api/sections/${sectionId}/reorder`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newIndex }),
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || 'Failed to reorder section');
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/quizzes/${currentQuizId}`] });
+      toast({
+        title: "Success",
+        description: "Section order updated",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to reorder section",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSaveQuizTitle = () => {
     if (!quizTitleInput.trim()) {
       toast({
@@ -413,42 +444,76 @@ export function Editor() {
               </div>
 
               {page.sections && page.sections.length > 0 ? (
-                <div className="grid grid-cols-1 gap-2 mt-4">
-                  {page.sections.map((section) => (
-                    <Button
-                      key={section.id}
-                      variant={currentSection?.id === section.id ? "default" : "outline"}
-                      onClick={() => {
-                        setCurrentSection(section);
-                        setContent(section.content || '');
-                        if (editorRef.current) {
-                          editorRef.current.setContent(section.content || '');
-                        }
-                      }}
-                      className="justify-between w-full"
-                    >
-                      <span>{section.title}</span>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirm('Are you sure you want to delete this section?')) {
-                            deleteMutation.mutate(section.id);
-                          }
-                        }}
-                        disabled={deleteMutation.isPending}
-                        className="flex items-center gap-2"
+                <DragDropContext onDragEnd={handleDragEnd}>
+                  <Droppable droppableId={`page-${page.id}-sections`}>
+                    {(provided) => (
+                      <div
+                        {...provided.droppableProps}
+                        ref={provided.innerRef}
+                        className="grid grid-cols-1 gap-2 mt-4"
                       >
-                        {deleteMutation.isPending ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="w-4 h-4" />
-                        )}
-                      </Button>
-                    </Button>
-                  ))}
-                </div>
+                        {page.sections.map((section, index) => (
+                          <Draggable
+                            key={section.id}
+                            draggableId={`section-${section.id}`}
+                            index={index}
+                          >
+                            {(provided, snapshot) => (
+                              <div
+                                ref={provided.innerRef}
+                                {...provided.draggableProps}
+                                className={`transition-shadow ${
+                                  snapshot.isDragging ? 'shadow-lg' : ''
+                                }`}
+                              >
+                                <Button
+                                  variant={currentSection?.id === section.id ? "default" : "outline"}
+                                  onClick={() => {
+                                    setCurrentSection(section);
+                                    setContent(section.content || '');
+                                    if (editorRef.current) {
+                                      editorRef.current.setContent(section.content || '');
+                                    }
+                                  }}
+                                  className="justify-between w-full group"
+                                >
+                                  <div className="flex items-center gap-2 flex-1">
+                                    <div
+                                      {...provided.dragHandleProps}
+                                      className="cursor-grab active:cursor-grabbing p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800"
+                                    >
+                                      <GripVertical className="w-4 h-4 opacity-50 group-hover:opacity-100" />
+                                    </div>
+                                    <span>{section.title}</span>
+                                  </div>
+                                  <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (confirm('Are you sure you want to delete this section?')) {
+                                        deleteMutation.mutate(section.id);
+                                      }
+                                    }}
+                                    disabled={deleteMutation.isPending}
+                                    className="flex items-center gap-2"
+                                  >
+                                    {deleteMutation.isPending ? (
+                                      <Loader2 className="w-4 h-4 animate-spin" />
+                                    ) : (
+                                      <Trash2 className="w-4 h-4" />
+                                    )}
+                                  </Button>
+                                </Button>
+                              </div>
+                            )}
+                          </Draggable>
+                        ))}
+                        {provided.placeholder}
+                      </div>
+                    )}
+                  </Droppable>
+                </DragDropContext>
               ) : currentPage?.id === page.id ? (
                 <p className="text-sm text-gray-500">No sections yet. Add a section to begin.</p>
               ) : null}
@@ -781,6 +846,18 @@ export function Editor() {
     }
   };
 
+  const handleDragEnd = (result: any) => {
+    if (!result.destination || !currentPage) return;
+
+    const sourceIndex = result.source.index;
+    const destinationIndex = result.destination.index;
+
+    if (sourceIndex === destinationIndex) return;
+
+    const sectionId = currentPage.sections[sourceIndex].id;
+    reorderMutation.mutate({ sectionId, newIndex: destinationIndex });
+  };
+
   return (
     <div className="container mx-auto p-4 max-w-5xl">
       <Card className="p-6">
@@ -851,7 +928,7 @@ export function Editor() {
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
-                    onClick={() => setGenerateDialogOpen(true)}
+                    onClick={()=> setGenerateDialogOpen(true)}
                     className="flex items-center gap-2"
                     disabled={!isEditorReady || isGenerating}
                   >
