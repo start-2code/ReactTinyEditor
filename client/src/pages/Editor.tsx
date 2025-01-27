@@ -72,6 +72,7 @@ export function Editor() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [quizSubject, setQuizSubject] = useState('');
   const [isGenerateDialogOpen, setGenerateDialogOpen] = useState(false);
+  const [isGenerateMCQDialogOpen, setGenerateMCQDialogOpen] = useState(false);
 
   const { id } = useParams();
   const [sectionAnswers, setSectionAnswers] = useState<Record<number, {
@@ -846,6 +847,54 @@ export function Editor() {
     }
   };
 
+  const generateMCQQuizContent = async () => {
+    if (!quizSubject) {
+      toast({
+        title: "Error",
+        description: "Please enter a subject for the quiz",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const prompt = `Create an educational mcq quiz about "${quizSubject}". The quiz should generate 5 questions to be completed by the student. For each question:
+      1. Provide 4 plausible but incorrect alternatives
+      2. Format the output in HTML with <dropdown> tags
+      3. Place the correct answer inside the <dropdown> tag
+      4. Place the incorrect alternatives in the items attribute as a JSON array
+      5. Add randomize="1" attribute to randomize options
+
+
+      Example format:
+      <p>The capital of France is <dropdown items="[&quot;London&quot;,&quot;Berlin&quot;,&quot;Madrid&quot;]" randomize="1">Paris</dropdown>.</p>`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: prompt }],
+      });
+
+      const generatedContent = response.choices[0].message.content;
+      if (generatedContent && editorRef.current) {
+        editorRef.current.setContent(generatedContent);
+        setContent(generatedContent);
+        setGenerateMCQDialogOpen(false);
+        toast({
+          title: "Success",
+          description: "MCQ Quiz content generated successfully",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to generate quiz content: " + (error as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
   const handleDragEnd = (result: any) => {
     if (!result.destination || !currentPage) return;
 
@@ -937,7 +986,20 @@ export function Editor() {
                     ) : (
                       <Wand2 className="w-4 h-4" />
                     )}
-                    Generate
+                    Generate Cloze
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={()=> setGenerateMCQDialogOpen(true)}
+                    className="flex items-center gap-2"
+                    disabled={!isEditorReady || isGenerating}
+                  >
+                    {isGenerating ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Wand2 className="w-4 h-4" />
+                    )}
+                    Generate MCQ
                   </Button>
                   <Button
                     onClick={handlePreviewToggle}
@@ -1091,7 +1153,7 @@ export function Editor() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        {/* Generate Dialog */}
+        {/* Generate Dialog Cloze */}
         <Dialog open={isGenerateDialogOpen} onOpenChange={setGenerateDialogOpen}>
           <DialogContent>
             <DialogHeader>
@@ -1120,6 +1182,43 @@ export function Editor() {
                 Cancel
               </Button>
               <Button onClick={generateQuizContent} disabled={isGenerating}>
+                {isGenerating ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                ) : null}
+                Generate Content
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        {/* Generate Dialog MCQ */}
+        <Dialog open={isGenerateMCQDialogOpen} onOpenChange={setGenerateMCQDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Generate MCQ Quiz Content</DialogTitle>
+              <DialogDescription>
+                Enter a subject to automatically generate quiz content using AI
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="quiz-subject" className="text-right">
+                  Subject
+                </Label>
+                <Textarea
+                  id="quiz-subject"
+                  value={quizSubject}
+                  onChange={(e) => setQuizSubject(e.target.value)}
+                  className="col-span-3"
+                  placeholder="Enter the quiz subject or topic..."
+                  rows={3}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setGenerateMCQDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={generateMCQQuizContent} disabled={isGenerating}>
                 {isGenerating ? (
                   <Loader2 className="w-4 h-4 animate-spin mr-2" />
                 ) : null}
