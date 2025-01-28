@@ -22,6 +22,25 @@ export const quizzes = pgTable("quizzes", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const pages = pgTable("pages", {
+  id: serial("id").primaryKey(),
+  quizId: integer("quiz_id").references(() => quizzes.id, { onDelete: 'cascade' }).notNull(),
+  title: text("title").notNull(),
+  orderIndex: integer("order_index").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const sections = pgTable("sections", {
+  id: serial("id").primaryKey(),
+  pageId: integer("page_id").references(() => pages.id, { onDelete: 'cascade' }).notNull(),
+  title: text("title").notNull(),
+  content: text("content").default('').notNull(),
+  orderIndex: integer("order_index").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 // Quiz attempts tracking with section scores
 export const quizAttempts = pgTable("quiz_attempts", {
   id: serial("id").primaryKey(),
