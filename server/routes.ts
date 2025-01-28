@@ -108,10 +108,16 @@ export function registerRoutes(app: Express): Server {
     try {
       const sharedQuizzes = await db.query.quizzes.findMany({
         where: eq(quizzes.visibility, 'public'),
-        orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)]
+        orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)],
+        columns: {
+          id: true,
+          title: true,
+          createdAt: true,
+          visibility: true
+        }
       });
 
-      res.json({ quizzes: sharedQuizzes });
+      res.json({ quizzes: sharedQuizzes.filter(quiz => quiz.visibility === 'public') });
     } catch (error) {
       console.error('Error fetching shared quizzes:', error);
       res.status(500).json({ message: 'Failed to fetch shared quizzes' });
