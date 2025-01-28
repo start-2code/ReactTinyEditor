@@ -184,10 +184,8 @@ export function setupAuth(app: Express) {
     res.json({
       id: user.id,
       username: user.username,
-      isAdmin: user.isAdmin,
-      currentStreak: user.currentStreak,
-      longestStreak: user.longestStreak,
-      lastActivityDate: user.lastActivityDate
+      isAdmin: user.isAdmin
+
     });
   });
 }
