@@ -1,6 +1,6 @@
 import { Switch, Route, useLocation } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle } from "lucide-react";
+
 import { Editor } from "@/pages/Editor";
 import { QuizList } from "@/pages/QuizList";
 import { SharedQuiz } from "@/pages/SharedQuiz";
@@ -8,7 +8,8 @@ import { SharedDashboard } from "@/pages/SharedDashboard";
 import { useUser } from "./hooks/use-user";
 import AuthPage from "./pages/AuthPage";
 import { useEffect } from "react";
-import Loader2 from "@/components/Loader2";
+
+import { AlertCircle, Loader2 } from "lucide-react";
 
 
 function App() {
