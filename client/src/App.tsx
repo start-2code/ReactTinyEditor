@@ -4,6 +4,7 @@ import { AlertCircle } from "lucide-react";
 import { Editor } from "@/pages/Editor";
 import { QuizList } from "@/pages/QuizList";
 import { SharedQuiz } from "@/pages/SharedQuiz";
+import { SharedDashboard } from "@/pages/SharedDashboard";
 
 function App() {
   return (
@@ -12,6 +13,7 @@ function App() {
       <Route path="/editor" component={Editor} />
       <Route path="/quiz/:id" component={Editor} />
       <Route path="/quiz/:id/share" component={SharedQuiz} />
+      <Route path="/shared" component={SharedDashboard} />
       <Route component={NotFound} />
     </Switch>
   );

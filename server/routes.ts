@@ -103,6 +103,21 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Get shared quizzes
+  app.get('/api/quizzes/shared', async (req, res) => {
+    try {
+      const sharedQuizzes = await db.query.quizzes.findMany({
+        where: eq(quizzes.visibility, 'public'),
+        orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)]
+      });
+
+      res.json({ quizzes: sharedQuizzes });
+    } catch (error) {
+      console.error('Error fetching shared quizzes:', error);
+      res.status(500).json({ message: 'Failed to fetch shared quizzes' });
+    }
+  });
+
   // Get all quizzes
   app.get('/api/quizzes', async (req, res) => {
     try {
