@@ -3,6 +3,33 @@ import { createServer, type Server } from "http";
 import { db } from "@db";
 import { quizzes, pages, sections } from "@db/schema";
 import { eq, desc, asc } from "drizzle-orm";
+import { setupAuth } from "./auth";
+
+// Middleware to ensure user is authenticated
+const ensureAuthenticated = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  if (req.isAuthenticated()) {
+    return next();
+  }
+  res.status(401).json({ message: "Please log in to access this resource" });
+};
+
+// Middleware to ensure user is admin
+const ensureAdmin = (req: Request, res: Response, next: NextFunction) => {
+  if (!req.isAuthenticated()) {
+    return res
+      .status(401)
+      .json({ message: "Please log in to access this resource" });
+  }
+  if (!req.user.isAdmin) {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+  next();
+};
+
 
 export function registerRoutes(app: Express): Server {
   // Save quiz content

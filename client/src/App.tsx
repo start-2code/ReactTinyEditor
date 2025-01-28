@@ -1,12 +1,22 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle } from "lucide-react";
 import { Editor } from "@/pages/Editor";
 import { QuizList } from "@/pages/QuizList";
 import { SharedQuiz } from "@/pages/SharedQuiz";
 import { SharedDashboard } from "@/pages/SharedDashboard";
+import { useUser } from "./hooks/use-user";
+import AuthPage from "./pages/AuthPage";
 
 function App() {
+  const { user, isLoading } = useUser();
+  const [location] = useLocation();
+
+  // Show auth page if explicitly navigating to /auth
+  if (location === "/auth") {
+    return <AuthPage />;
+  }
+
   return (
     <Switch>
       <Route path="/" component={QuizList} />
