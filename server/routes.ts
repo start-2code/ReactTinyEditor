@@ -117,7 +117,7 @@ export function registerRoutes(app: Express): Server {
         }
       });
 
-      res.json({ quizzes: sharedQuizzes.filter(quiz => quiz.visibility === 'public') });
+      res.json({ quizzes: sharedQuizzes });
     } catch (error) {
       console.error('Error fetching shared quizzes:', error);
       res.status(500).json({ message: 'Failed to fetch shared quizzes' });
