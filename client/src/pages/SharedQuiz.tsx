@@ -51,9 +51,10 @@ export function SharedQuiz() {
   const [sectionAnswers, setSectionAnswers] = useState<Record<number, SectionAnswers>>({});
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [showResults, setShowResults] = useState(false);
+  const [submittedAnswers, setSubmittedAnswers] = useState([]); // Added state to track submitted answers
 
   // Timer states
-  const QUIZ_DURATION = 10; 
+  const QUIZ_DURATION = 10;
   const [timeRemaining, setTimeRemaining] = useState(QUIZ_DURATION);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
@@ -72,7 +73,7 @@ export function SharedQuiz() {
     queryKey: [`/api/quizzes/${id}/share`],
     enabled: !!id,
   });
-  
+
   const GRACE_PERIOD = 5; // 5 seconds grace period
 
   useEffect(() => {
@@ -82,7 +83,7 @@ export function SharedQuiz() {
       }, GRACE_PERIOD * 1000);
     }
   }, [timeRemaining]);
-  
+
   const currentPage = data?.quiz.pages.find(page => page.id === selectedPageId);
   const currentSection = currentPage?.sections[currentSectionIndex];
 
@@ -400,7 +401,7 @@ export function SharedQuiz() {
           </div>
           <Progress value={(timeRemaining / 10) * 100} />
 
- 
+
           <div className="flex justify-between items-center mb-4">
             <div>
               <h1 className="text-2xl font-bold">{data?.quiz.title}</h1>
@@ -418,8 +419,25 @@ export function SharedQuiz() {
             <Card className="mb-6 border-2 border-primary">
               <CardContent className="pt-6">
                 <h3 className="text-xl font-semibold mb-4">Results for {currentPage.title}</h3>
-                <div className="text-lg mb-4">
-                  Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score / quizScore.total) * 100)}%)
+                <div className="flex items-center justify-between mb-4">
+                  <div className="text-lg">
+                    Score: {quizScore.score}/{quizScore.total} ({Math.round((quizScore.score / quizScore.total) * 100)}%)
+                  </div>
+                  <Button
+                    onClick={() => {
+                      setShowResults(false);
+                      setIsSubmitted(current => { current.current = false; return current; });
+                      setQuizScore(null);
+                      setSectionAnswers({});
+                      setSubmittedAnswers([]);
+                      setCurrentSectionIndex(0);
+                      setTimeRemaining(QUIZ_DURATION);
+                      setIsTimerRunning(true);
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    Retake Quiz
+                  </Button>
                 </div>
                 <div className="space-y-6">
                   {currentPage.sections.map(section => {
