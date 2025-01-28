@@ -43,12 +43,13 @@ function App() {
       <Navigation />
       <Switch>
         <Route path="/" component={QuizList} />
-      <Route path="/editor" component={Editor} />
-      <Route path="/quiz/:id" component={Editor} />
-      <Route path="/quiz/:id/share" component={SharedQuiz} />
-      <Route path="/shared" component={SharedDashboard} />
-      <Route component={NotFound} />
-    </Switch>
+        <Route path="/editor" component={Editor} />
+        <Route path="/quiz/:id" component={Editor} />
+        <Route path="/quiz/:id/share" component={SharedQuiz} />
+        <Route path="/shared" component={SharedDashboard} />
+        <Route component={NotFound} />
+      </Switch>
+    </>
   );
 }
 
