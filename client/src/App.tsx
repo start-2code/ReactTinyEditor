@@ -1,5 +1,6 @@
 import { Switch, Route, useLocation } from "wouter";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { CardContent } from "@/components/ui/card";
 
 import { Editor } from "@/pages/Editor";
 import { QuizList } from "@/pages/QuizList";
