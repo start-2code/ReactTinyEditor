@@ -1,8 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { db } from "@db";
-import { quizzes, pages, sections } from "@db/schema";
-import { eq, desc, asc } from "drizzle-orm";
+import { quizzes } from "@db/schema";
+import { eq, desc } from "drizzle-orm";
 import { setupAuth } from "./auth";
 
 export function registerRoutes(app: Express): Server {
@@ -28,7 +28,7 @@ export function registerRoutes(app: Express): Server {
       // Insert new quiz
       const [quiz] = await db.insert(quizzes)
         .values({
-          userId: req.user.id, // Now using the authenticated user's ID
+          userId: req.user.id,
           title,
           content,
           slug,
@@ -46,38 +46,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  // Delete quiz
-  app.delete('/api/quizzes/:id', async (req, res) => {
-    try {
-      const id = parseInt(req.params.id);
-
-      if (isNaN(id)) {
-        return res.status(400).json({ message: 'Invalid quiz ID' });
-      }
-
-      // First delete all sections associated with this quiz's pages
-      const quizPages = await db.query.pages.findMany({
-        where: eq(pages.quizId, id)
-      });
-
-      for (const page of quizPages) {
-        await db.delete(sections).where(eq(sections.pageId, page.id));
-      }
-
-      // Then delete all pages
-      await db.delete(pages).where(eq(pages.quizId, id));
-
-      // Finally delete the quiz
-      await db.delete(quizzes).where(eq(quizzes.id, id));
-
-      res.json({ message: 'Quiz deleted successfully' });
-    } catch (error) {
-      console.error('Error deleting quiz:', error);
-      res.status(500).json({ message: 'Failed to delete quiz' });
-    }
-  });
-
-  // Get quiz by ID with pages and sections
+  // Get quiz by ID
   app.get('/api/quizzes/:id', async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -87,17 +56,7 @@ export function registerRoutes(app: Express): Server {
       }
 
       const quiz = await db.query.quizzes.findFirst({
-        where: eq(quizzes.id, id),
-        with: {
-          pages: {
-            orderBy: (pages, { asc }) => [asc(pages.orderIndex)],
-            with: {
-              sections: {
-                orderBy: (sections, { asc }) => [asc(sections.orderIndex)]
-              }
-            }
-          }
-        }
+        where: eq(quizzes.id, id)
       });
 
       if (!quiz) {
@@ -110,28 +69,6 @@ export function registerRoutes(app: Express): Server {
       res.status(500).json({ message: 'Failed to fetch quiz' });
     }
   });
-
-  // Get shared quizzes
-  app.get('/api/quizzes/shared', async (req, res) => {
-    try {
-      const sharedQuizzes = await db.query.quizzes.findMany({
-        where: eq(quizzes.visibility, 'public'),
-        orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)],
-        columns: {
-          id: true,
-          title: true,
-          createdAt: true,
-          visibility: true
-        }
-      });
-
-      res.json({ quizzes: sharedQuizzes });
-    } catch (error) {
-      console.error('Error fetching shared quizzes:', error);
-      res.status(500).json({ message: 'Failed to fetch shared quizzes' });
-    }
-  });
-
 
   // Get all quizzes
   app.get('/api/quizzes', async (req, res) => {
@@ -147,6 +84,65 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Get shared quizzes
+  app.get('/api/quizzes/shared', async (req, res) => {
+    try {
+      const sharedQuizzes = await db.query.quizzes.findMany({
+        where: eq(quizzes.visibility, 'public'),
+        orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)]
+      });
+
+      res.json({ quizzes: sharedQuizzes });
+    } catch (error) {
+      console.error('Error fetching shared quizzes:', error);
+      res.status(500).json({ message: 'Failed to fetch shared quizzes' });
+    }
+  });
+
+  // Delete quiz
+  app.delete('/api/quizzes/:id', async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+
+      if (isNaN(id)) {
+        return res.status(400).json({ message: 'Invalid quiz ID' });
+      }
+
+      await db.delete(quizzes).where(eq(quizzes.id, id));
+
+      res.json({ message: 'Quiz deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting quiz:', error);
+      res.status(500).json({ message: 'Failed to delete quiz' });
+    }
+  });
+
+  // Update quiz visibility
+  app.put('/api/quizzes/:id/visibility', async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { visibility } = req.body;
+
+      if (isNaN(id)) {
+        return res.status(400).json({ message: 'Invalid quiz ID' });
+      }
+
+      if (!['public', 'private'].includes(visibility)) {
+        return res.status(400).json({ message: 'Invalid visibility value' });
+      }
+
+      const [quiz] = await db.update(quizzes)
+        .set({ visibility })
+        .where(eq(quizzes.id, id))
+        .returning();
+
+      res.json({ quiz });
+    } catch (error) {
+      console.error('Error updating quiz visibility:', error);
+      res.status(500).json({ message: 'Failed to update quiz visibility' });
+    }
+  });
+
   // Create a new page
   app.post('/api/pages', async (req, res) => {
     try {
@@ -156,7 +152,9 @@ export function registerRoutes(app: Express): Server {
         return res.status(400).json({ message: 'Title and quizId are required' });
       }
 
+
       // Get the current highest orderIndex for this quiz's pages
+
       const existingPages = await db.query.pages.findMany({
         where: eq(pages.quizId, quizId),
         orderBy: (pages, { desc }) => [desc(pages.orderIndex)]
@@ -427,32 +425,6 @@ export function registerRoutes(app: Express): Server {
     } catch (error) {
       console.error('Error reordering section:', error);
       res.status(500).json({ message: 'Failed to reorder section' });
-    }
-  });
-
-  // Update the PUT endpoint to toggle quiz visibility
-  app.put('/api/quizzes/:id/visibility', async (req, res) => {
-    try {
-      const id = parseInt(req.params.id);
-      const { visibility } = req.body;
-
-      if (isNaN(id)) {
-        return res.status(400).json({ message: 'Invalid quiz ID' });
-      }
-
-      if (!['public', 'private'].includes(visibility)) {
-        return res.status(400).json({ message: 'Invalid visibility value' });
-      }
-
-      const [quiz] = await db.update(quizzes)
-        .set({ visibility })
-        .where(eq(quizzes.id, id))
-        .returning();
-
-      res.json({ quiz });
-    } catch (error) {
-      console.error('Error updating quiz visibility:', error);
-      res.status(500).json({ message: 'Failed to update quiz visibility' });
     }
   });
 

@@ -123,12 +123,12 @@ export function setupAuth(app: Express) {
       // Hash the password
       const hashedPassword = await crypto.hash(password);
 
-      // Create the new user
+      // Create the new user with only username and password
       const [newUser] = await db
         .insert(users)
         .values({
           username,
-          password: hashedPassword,
+          password: hashedPassword
         })
         .returning();
 
@@ -143,6 +143,7 @@ export function setupAuth(app: Express) {
         });
       });
     } catch (error) {
+      console.error('Registration error:', error);
       next(error);
     }
   });
