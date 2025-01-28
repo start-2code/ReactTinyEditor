@@ -10,6 +10,7 @@ import AuthPage from "./pages/AuthPage";
 import { useEffect } from "react";
 
 import { AlertCircle, Loader2 } from "lucide-react";
+import { Navigation } from "@/components/Navigation";
 
 
 function App() {
@@ -37,8 +38,10 @@ function App() {
   }
 
   return (
-    <Switch>
-      <Route path="/" component={QuizList} />
+    <>
+      <Navigation />
+      <Switch>
+        <Route path="/" component={QuizList} />
       <Route path="/editor" component={Editor} />
       <Route path="/quiz/:id" component={Editor} />
       <Route path="/quiz/:id/share" component={SharedQuiz} />
