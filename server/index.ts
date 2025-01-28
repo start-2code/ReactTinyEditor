@@ -60,11 +60,26 @@ app.use((req, res, next) => {
       serveStatic(app);
     }
 
-    // Start server on port 5000
-    const PORT = 5000;
-    server.listen(PORT, "0.0.0.0", () => {
-      log(`Server started successfully on port ${PORT}`);
-    });
+    // Try ports starting from 5000
+    const tryPort = (port: number): Promise<void> => {
+      return new Promise((resolve, reject) => {
+        server.once('error', (err: any) => {
+          if (err.code === 'EADDRINUSE') {
+            log(`Port ${port} is in use, trying next port...`);
+            resolve(tryPort(port + 1));
+          } else {
+            reject(err);
+          }
+        });
+
+        server.listen(port, "0.0.0.0", () => {
+          log(`Server started successfully on port ${port}`);
+          resolve();
+        });
+      });
+    };
+
+    await tryPort(5000);
 
     // Set up graceful shutdown
     process.on('SIGTERM', () => {

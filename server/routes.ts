@@ -3,12 +3,20 @@ import { createServer, type Server } from "http";
 import { db } from "@db";
 import { quizzes, pages, sections } from "@db/schema";
 import { eq, desc, asc } from "drizzle-orm";
+import { setupAuth } from "./auth";
 
 export function registerRoutes(app: Express): Server {
+  // Set up authentication routes and middleware
+  setupAuth(app);
+
   // Save quiz content
   app.post('/api/quizzes', async (req, res) => {
     try {
       const { content, title = 'Untitled Quiz' } = req.body;
+
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: 'You must be logged in to create a quiz' });
+      }
 
       if (content === undefined) {
         return res.status(400).json({ message: 'Content field is required in the request body' });
@@ -20,7 +28,7 @@ export function registerRoutes(app: Express): Server {
       // Insert new quiz
       const [quiz] = await db.insert(quizzes)
         .values({
-          userId: 1, // TODO: Replace with actual user ID from session
+          userId: req.user.id, // Now using the authenticated user's ID
           title,
           content,
           slug,
@@ -448,5 +456,6 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  return createServer(app);
+  const httpServer = createServer(app);
+  return httpServer;
 }
