@@ -12,6 +12,8 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
   displayName: text("display_name"),
   bio: text("bio"),
+  isAdmin: boolean("is_admin").default(false).notNull(),
+  disabled: boolean("disabled").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
