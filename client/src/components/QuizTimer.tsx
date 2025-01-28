@@ -10,7 +10,7 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Timer, PauseCircle } from "lucide-react";
-
+import { Progress } from "@/components/ui/progress";
 interface QuizTimerProps {
 	onTimeUp?: () => void;
 	duration?: number; // in minutes
@@ -18,6 +18,8 @@ interface QuizTimerProps {
 	breakDuration?: number; // in minutes
   stop?: boolean;
 }
+
+
 
 export default function QuizTimer({
 	onTimeUp,
@@ -78,7 +80,10 @@ export default function QuizTimer({
 	};
 
 	return (
+		<>
+		 <Progress value={(formatTime(timeLeft))} />
 		<div className="flex items-center gap-2 text-sm">
+			
 			<div className="flex items-center gap-1.5">
 				<Timer className="h-4 w-4" />
 				<span>Time Left: {formatTime(timeLeft)}</span>
@@ -89,7 +94,9 @@ export default function QuizTimer({
 					<span>Paused</span>
 				</div>
 			)}
+			
 
+			
 			<AlertDialog open={showBreakDialog}>
 				<AlertDialogContent>
 					<AlertDialogHeader>
@@ -105,6 +112,6 @@ export default function QuizTimer({
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>
-		</div>
+		</div></>
 	);
 }

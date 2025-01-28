@@ -72,7 +72,17 @@ export function SharedQuiz() {
     queryKey: [`/api/quizzes/${id}/share`],
     enabled: !!id,
   });
+  
+  const GRACE_PERIOD = 5; // 5 seconds grace period
 
+  useEffect(() => {
+    if (timeRemaining <= 0 && !isSubmitted.current) {
+      setTimeout(() => {
+        handleSubmitQuiz();
+      }, GRACE_PERIOD * 1000);
+    }
+  }, [timeRemaining]);
+  
   const currentPage = data?.quiz.pages.find(page => page.id === selectedPageId);
   const currentSection = currentPage?.sections[currentSectionIndex];
 
@@ -388,7 +398,9 @@ export function SharedQuiz() {
               }}
             />
           </div>
+          <Progress value={(timeRemaining / 10) * 100} />
 
+ 
           <div className="flex justify-between items-center mb-4">
             <div>
               <h1 className="text-2xl font-bold">{data?.quiz.title}</h1>
