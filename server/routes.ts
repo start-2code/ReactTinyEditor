@@ -124,6 +124,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+
   // Get all quizzes
   app.get('/api/quizzes', async (req, res) => {
     try {
@@ -418,6 +419,32 @@ export function registerRoutes(app: Express): Server {
     } catch (error) {
       console.error('Error reordering section:', error);
       res.status(500).json({ message: 'Failed to reorder section' });
+    }
+  });
+
+  // Update the PUT endpoint to toggle quiz visibility
+  app.put('/api/quizzes/:id/visibility', async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { visibility } = req.body;
+
+      if (isNaN(id)) {
+        return res.status(400).json({ message: 'Invalid quiz ID' });
+      }
+
+      if (!['public', 'private'].includes(visibility)) {
+        return res.status(400).json({ message: 'Invalid visibility value' });
+      }
+
+      const [quiz] = await db.update(quizzes)
+        .set({ visibility })
+        .where(eq(quizzes.id, id))
+        .returning();
+
+      res.json({ quiz });
+    } catch (error) {
+      console.error('Error updating quiz visibility:', error);
+      res.status(500).json({ message: 'Failed to update quiz visibility' });
     }
   });
 

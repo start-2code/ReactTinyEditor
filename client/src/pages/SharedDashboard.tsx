@@ -1,4 +1,3 @@
-
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +14,7 @@ interface Quiz {
 export function SharedDashboard() {
   const [, setLocation] = useLocation();
 
-  const { data, isLoading } = useQuery<{ quizzes: Quiz[] }>({
+  const { data, isLoading, error } = useQuery<{ quizzes: Quiz[] }>({
     queryKey: ['/api/quizzes/shared'],
   });
 
@@ -23,6 +22,17 @@ export function SharedDashboard() {
     return (
       <div className="container mx-auto p-4 max-w-5xl flex items-center justify-center min-h-[500px]">
         <Loader2 className="w-8 h-8 animate-spin text-gray-500" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="container mx-auto p-4 max-w-5xl">
+        <Card className="p-6 bg-red-50 border-red-200">
+          <h2 className="text-lg font-semibold text-red-700">Error</h2>
+          <p className="text-red-600">{(error as Error).message}</p>
+        </Card>
       </div>
     );
   }
@@ -53,7 +63,7 @@ export function SharedDashboard() {
           </Card>
         ))}
 
-        {data?.quizzes.length === 0 && (
+        {(!data?.quizzes || data.quizzes.length === 0) && (
           <Card className="p-6 text-center">
             <h2 className="text-lg font-semibold text-gray-700">No Quizzes Available</h2>
             <p className="text-gray-500">Check back later for new quizzes</p>

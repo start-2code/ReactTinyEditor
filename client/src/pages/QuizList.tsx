@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, FileEdit, Loader2, Trash2, Share } from "lucide-react";
+import { Plus, FileEdit, Loader2, Trash2, Share, Globe, Lock } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 
@@ -24,10 +24,43 @@ export function QuizList() {
   });
 
   const handleOnClick = (quiz: Quiz) => {
-    console.log(`/quiz/${quiz.id}`);
     setLocation(`/quiz/${quiz.id}`);
   };
-  
+
+  const toggleVisibilityMutation = useMutation({
+    mutationFn: async ({ id, visibility }: { id: number; visibility: 'public' | 'private' }) => {
+      const response = await fetch(`/api/quizzes/${id}/visibility`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({ visibility }),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || 'Failed to update quiz visibility');
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/quizzes'] });
+      toast({
+        title: "Success",
+        description: "Quiz visibility updated successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update quiz visibility",
+        variant: "destructive",
+      });
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
       const response = await fetch(`/api/quizzes/${id}`, {
@@ -96,13 +129,29 @@ export function QuizList() {
                 <p className="text-sm text-gray-500">
                   Created {formatDistanceToNow(new Date(quiz.createdAt))} ago
                 </p>
-                <span className={`inline-block px-2 py-1 text-xs rounded-full mt-2 ${
-                  quiz.visibility === 'public' 
-                    ? 'bg-green-100 text-green-800' 
-                    : 'bg-gray-100 text-gray-800'
-                }`}>
-                  {quiz.visibility}
-                </span>
+                <div className="flex gap-2 mt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => toggleVisibilityMutation.mutate({
+                      id: quiz.id,
+                      visibility: quiz.visibility === 'public' ? 'private' : 'public'
+                    })}
+                    className="flex items-center gap-1"
+                  >
+                    {quiz.visibility === 'public' ? (
+                      <>
+                        <Globe className="w-3 h-3" />
+                        Public
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="w-3 h-3" />
+                        Private
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
               <div className="flex gap-2">
                 <Button 
@@ -114,8 +163,16 @@ export function QuizList() {
                   Edit
                 </Button>
                 <Button
-                  variant="outline"
+                  variant={quiz.visibility === 'public' ? 'default' : 'outline'}
                   onClick={() => {
+                    if (quiz.visibility === 'private') {
+                      toast({
+                        title: "Cannot share private quiz",
+                        description: "Make the quiz public first to share it.",
+                        variant: "destructive",
+                      });
+                      return;
+                    }
                     const shareUrl = `${window.location.origin}/quiz/${quiz.id}/share`;
                     navigator.clipboard.writeText(shareUrl);
                     toast({
