@@ -426,7 +426,7 @@ export function SharedQuiz() {
                   <Button
                     onClick={() => {
                       setShowResults(false);
-                      setIsSubmitted(current => { current.current = false; return current; });
+                      isSubmitted.current = false;
                       setQuizScore(null);
                       setSectionAnswers({});
                       setSubmittedAnswers([]);
