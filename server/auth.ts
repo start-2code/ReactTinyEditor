@@ -127,7 +127,9 @@ export function setupAuth(app: Express) {
         .values({
           username,
           password: hashedPassword,
-          isAdmin: false
+          isAdmin: false,
+          createdAt: new Date(),
+          updatedAt: new Date()
         })
         .returning();
 
