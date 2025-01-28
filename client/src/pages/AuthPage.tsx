@@ -59,7 +59,9 @@ export default function AuthPage() {
 				description: isLogin ? "Welcome back!" : "Your account has been created",
 			});
 			if (isLogin) {
-				window.location.href = "/";
+				window.location.replace("/");
+			} else {
+				setIsLogin(true);
 			}
 		} catch (error: any) {
 			toast({

@@ -20,8 +20,12 @@ function App() {
 
   // Redirect unauthenticated users trying to access protected routes
   useEffect(() => {
-    if (!isLoading && !user && location === '/') {
-      setLocation('/auth');
+    if (!isLoading) {
+      if (!user && location !== '/auth') {
+        setLocation('/auth');
+      } else if (user && location === '/auth') {
+        setLocation('/');
+      }
     }
   }, [user, isLoading, location, setLocation]);
 
