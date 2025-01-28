@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { db } from "@db";
-import { quizzes } from "@db/schema";
+import { quizzes, pages, sections } from "@db/schema";
 import { eq, desc } from "drizzle-orm";
 import { setupAuth } from "./auth";
 
