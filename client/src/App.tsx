@@ -1,46 +1,19 @@
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { Editor } from "@/pages/Editor";
 import { QuizList } from "@/pages/QuizList";
 import { SharedQuiz } from "@/pages/SharedQuiz";
 import { SharedDashboard } from "@/pages/SharedDashboard";
-import { useUser } from "@/hooks/use-user";
-import AuthPage from "@/pages/auth-page";
 
 function App() {
-  const { user, isLoading } = useUser();
-  const [location, setLocation] = useLocation();
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin text-border" />
-      </div>
-    );
-  }
-
-  // Public routes that don't require authentication
-  if (location === "/quiz/:id/share" || location === "/shared") {
-    return (
-      <Switch>
-        <Route path="/quiz/:id/share" component={SharedQuiz} />
-        <Route path="/shared" component={SharedDashboard} />
-        <Route component={NotFound} />
-      </Switch>
-    );
-  }
-
-  // Protected routes that require authentication
-  if (!user) {
-    return <AuthPage />;
-  }
-
   return (
     <Switch>
       <Route path="/" component={QuizList} />
       <Route path="/editor" component={Editor} />
       <Route path="/quiz/:id" component={Editor} />
+      <Route path="/quiz/:id/share" component={SharedQuiz} />
+      <Route path="/shared" component={SharedDashboard} />
       <Route component={NotFound} />
     </Switch>
   );

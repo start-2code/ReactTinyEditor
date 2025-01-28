@@ -1,13 +1,19 @@
-import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, uuid, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { relations } from "drizzle-orm";
 
-// Users table with basic authentication
+// User profile visibility enum
+export const visibilityEnum = pgEnum('visibility', ['public', 'private']);
+
+// Users table with enhanced profile information
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").unique().notNull(),
   password: text("password").notNull(),
+  displayName: text("display_name"),
+  bio: text("bio"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 // Quizzes table with sharing settings
@@ -16,7 +22,7 @@ export const quizzes = pgTable("quizzes", {
   userId: integer("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
   title: text("title").notNull(),
   content: text("content").notNull(),
-  visibility: text("visibility").default("private").notNull(),
+  visibility: visibilityEnum("visibility").default("private").notNull(),
   slug: text("slug").unique().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -50,15 +56,16 @@ export const quizAttempts = pgTable("quiz_attempts", {
   userId: integer("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
   score: integer("score").notNull(),
   maxScore: integer("max_score").notNull(),
-  pageScores: text("page_scores").notNull(), 
-  sectionScores: text("section_scores").notNull(),
-  answers: text("answers").notNull(),
+  pageScores: text("page_scores").notNull(), // JSON string of page scores
+  sectionScores: text("section_scores").notNull(), // JSON string of section scores
+  answers: text("answers").notNull(), // JSON string of answers
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 // Define relationships
 export const userRelations = relations(users, ({ many }) => ({
   quizzes: many(quizzes),
+  attempts: many(quizAttempts),
 }));
 
 export const quizRelations = relations(quizzes, ({ one, many }) => ({
