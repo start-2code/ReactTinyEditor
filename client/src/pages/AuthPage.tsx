@@ -58,6 +58,9 @@ export default function AuthPage() {
 				title: isLogin ? "Login successful" : "Registration successful",
 				description: isLogin ? "Welcome back!" : "Your account has been created",
 			});
+			if (isLogin) {
+				window.location.href = "/";
+			}
 		} catch (error: any) {
 			toast({
 				title: "Error",
