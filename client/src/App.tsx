@@ -7,10 +7,28 @@ import { SharedQuiz } from "@/pages/SharedQuiz";
 import { SharedDashboard } from "@/pages/SharedDashboard";
 import { useUser } from "./hooks/use-user";
 import AuthPage from "./pages/AuthPage";
+import { useEffect } from "react";
+import Loader2 from "@/components/Loader2";
+
 
 function App() {
   const { user, isLoading } = useUser();
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+
+  // Redirect unauthenticated users trying to access protected routes
+  useEffect(() => {
+    if (!isLoading && !user && location === '/') {
+      setLocation('/auth');
+    }
+  }, [user, isLoading, location, setLocation]);
+
+  if (isLoading) {
+    return (
+      <div className="h-screen w-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin" />
+      </div>
+    );
+  }
 
   // Show auth page if explicitly navigating to /auth
   if (location === "/auth") {
