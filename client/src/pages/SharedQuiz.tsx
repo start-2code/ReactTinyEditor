@@ -425,18 +425,19 @@ export function SharedQuiz() {
                   </div>
                   <Button
                     onClick={() => {
+                      setIsStarted(false);
                       setShowResults(false);
                       isSubmitted.current = false;
                       setQuizScore(null);
                       setSectionAnswers({});
                       setSubmittedAnswers([]);
                       setCurrentSectionIndex(0);
-                      setTimeRemaining(QUIZ_DURATION);
-                      setIsTimerRunning(true);
+                      setSelectedPageId(null);
+                      setUsername("");
                     }}
                     className="flex items-center gap-2"
                   >
-                    Retake Quiz
+                    Back to Start
                   </Button>
                 </div>
                 <div className="space-y-6">
