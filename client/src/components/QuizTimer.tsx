@@ -86,7 +86,7 @@ export default function QuizTimer({
 			
 			<div className="flex items-center gap-1.5">
 				<Timer className="h-4 w-4" />
-				<span>Time Left: {formatTime(timeLeft)}</span>
+				<span>{stop ? `Time Taken: ${formatTime(duration * 60 - timeLeft)}` : `Time Left: ${formatTime(timeLeft)}`}</span>
 			</div>
 			{isPaused && (
 				<div className="flex items-center gap-1.5 text-yellow-500">
