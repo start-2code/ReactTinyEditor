@@ -370,7 +370,7 @@ export function registerRoutes(app: Express): Server {
         return res.status(400).json({ message: 'Missing required fields' });
       }
 
-      // Check if quiz is public
+      // Check if quiz exists and get its visibility
       const quiz = await db.query.quizzes.findFirst({
         where: eq(quizzes.id, quizId)
       });
@@ -380,11 +380,17 @@ export function registerRoutes(app: Express): Server {
       }
 
       // For private quizzes, require authentication
-      if (quiz.visibility === 'private' && !req.isAuthenticated()) {
-        return res.status(401).json({ message: 'Please log in to submit quiz attempts' });
+      if (quiz.visibility === 'private') {
+        if (!req.isAuthenticated()) {
+          return res.status(401).json({ message: 'Please log in to submit private quiz attempts' });
+        }
+        // For private quizzes, ensure the user has permission
+        if (quiz.userId !== req.user?.id && !req.user?.isAdmin) {
+          return res.status(403).json({ message: 'You do not have permission to take this quiz' });
+        }
       }
 
-      // Use authenticated user's ID if available, otherwise use null for anonymous attempts
+      // Use authenticated user's ID if available, otherwise null for anonymous attempts
       const submissionUserId = req.isAuthenticated() ? req.user.id : null;
 
       // For now, just acknowledge the submission
