@@ -1,13 +1,22 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { db } from "@db";
 import { quizzes, pages, sections } from "@db/schema";
 import { eq, desc, asc } from "drizzle-orm";
 import { setupAuth } from "./auth";
 
+// Add type for authenticated request
+interface AuthenticatedRequest extends Request {
+  isAuthenticated(): boolean;
+  user?: {
+    id: number;
+    isAdmin?: boolean;
+  };
+}
+
 // Middleware to ensure user is authenticated
 const ensureAuthenticated = (
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
 ) => {
@@ -18,18 +27,17 @@ const ensureAuthenticated = (
 };
 
 // Middleware to ensure user is admin
-const ensureAdmin = (req: Request, res: Response, next: NextFunction) => {
+const ensureAdmin = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   if (!req.isAuthenticated()) {
     return res
       .status(401)
       .json({ message: "Please log in to access this resource" });
   }
-  if (!req.user.isAdmin) {
+  if (!req.user?.isAdmin) {
     return res.status(403).json({ message: "Admin access required" });
   }
   next();
 };
-
 
 export function registerRoutes(app: Express): Server {
   // Save quiz content
@@ -97,7 +105,7 @@ export function registerRoutes(app: Express): Server {
   });
 
   // Get quiz by ID with pages and sections
-  app.get('/api/quizzes/:id', async (req, res) => {
+  app.get('/api/quizzes/:id', async (req: AuthenticatedRequest, res: Response) => {
     try {
       const id = parseInt(req.params.id);
 
@@ -121,6 +129,14 @@ export function registerRoutes(app: Express): Server {
 
       if (!quiz) {
         return res.status(404).json({ message: 'Quiz not found' });
+      }
+
+      // Check if quiz is public or if user owns it
+      const isAuthenticated = req.isAuthenticated();
+      const userId = req.user?.id;
+
+      if (quiz.visibility !== 'public' && (!isAuthenticated || quiz.userId !== userId)) {
+        return res.status(403).json({ message: 'You do not have permission to access this quiz' });
       }
 
       res.json({ quiz });
@@ -153,11 +169,20 @@ export function registerRoutes(app: Express): Server {
 
 
   // Get all quizzes
-  app.get('/api/quizzes', async (req, res) => {
+  app.get('/api/quizzes', async (req: AuthenticatedRequest, res: Response) => {
     try {
+      const isAuthenticated = req.isAuthenticated();
+      const userId = req.user?.id;
+
+      console.log('GET /api/quizzes - Auth status:', { isAuthenticated, userId });
+
+      // If authenticated, get user's quizzes
       const allQuizzes = await db.query.quizzes.findMany({
+        where: isAuthenticated ? eq(quizzes.userId, userId) : undefined,
         orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)]
       });
+
+      console.log('Found quizzes for user:', { userId, quizCount: allQuizzes.length });
 
       res.json({ quizzes: allQuizzes });
     } catch (error) {

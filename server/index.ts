@@ -64,23 +64,36 @@ app.use((req, res, next) => {
       serveStatic(app);
     }
 
-    // Use configurable port with fallback
-    const PORT = Number(process.env.PORT) || 5000;
+    // Use configurable port with fallback, trying multiple ports if needed
+    let port = Number(process.env.PORT) || 3000;
+    const maxPortAttempts = 10;
+    let portAttempt = 0;
 
-    // Kill any existing connections on this port
+    const startServer = () => {
+      server.listen(port, '0.0.0.0', () => {
+        log(`Server started successfully on port ${port}`);
+      });
+    };
+
     server.on('error', (error: any) => {
       if (error.code === 'EADDRINUSE') {
-        log(`Port ${PORT} is in use, retrying...`);
-        setTimeout(() => {
+        if (portAttempt < maxPortAttempts) {
+          portAttempt++;
+          port++;
+          log(`Port ${port - 1} is in use, trying port ${port}...`);
           server.close();
-          server.listen(PORT);
-        }, 1000);
+          startServer();
+        } else {
+          log(`Failed to find an available port after ${maxPortAttempts} attempts`);
+          process.exit(1);
+        }
+      } else {
+        log(`Server error: ${error.message}`);
+        process.exit(1);
       }
     });
 
-    server.listen(PORT, '0.0.0.0', () => {
-      log(`Server started successfully on port ${PORT}`);
-    });
+    startServer();
 
     // Set up graceful shutdown
     process.on('SIGTERM', () => {
