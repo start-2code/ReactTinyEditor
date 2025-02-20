@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { useLocation } from "wouter";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +33,7 @@ export default function AuthPage() {
 	const [isLogin, setIsLogin] = useState(true);
 	const { login, register } = useUser();
 	const { toast } = useToast();
+	const [, setLocation] = useLocation();
 
 	const form = useForm<z.infer<typeof formSchema>>({
 		resolver: zodResolver(formSchema),
@@ -58,8 +60,9 @@ export default function AuthPage() {
 				title: isLogin ? "Login successful" : "Registration successful",
 				description: isLogin ? "Welcome back!" : "Your account has been created",
 			});
+
 			if (isLogin) {
-				window.location.replace("/");
+				setLocation("/");
 			} else {
 				setIsLogin(true);
 			}

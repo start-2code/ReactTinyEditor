@@ -37,8 +37,8 @@ function App() {
     );
   }
 
-  // Show auth page if explicitly navigating to /auth
-  if (location === "/auth") {
+  // Show auth page if not logged in or explicitly navigating to /auth
+  if (!user || location === "/auth") {
     return <AuthPage />;
   }
 

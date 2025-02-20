@@ -87,7 +87,19 @@ export function Editor() {
     queryKey: [`/api/quizzes/${id}`],
     enabled: !!id,
   });
+  // Ref to measure text width
+  const spanRef = useRef(null);
+  let longestOption =0;
+  
+  const [selectWidth, setSelectWidth] = useState("auto");
 
+  // Measure text width when component mounts
+  useEffect(() => {
+    if (spanRef.current) {
+      setSelectWidth(`${spanRef.current.offsetWidth + 10}px`); // +20 for padding
+    }
+  }, [longestOption]);
+  
   // Update quiz data when it changes
   useEffect(() => {
     if (quizData?.quiz) {
@@ -538,7 +550,23 @@ export function Editor() {
     const content = editorRef.current.getContent();
     saveMutation.mutate({ content, title: currentSection.title });
   };
+  
+  const validateClozeAnswers = () => {
+    const inputs = document.querySelectorAll('input[data-correct-answer]');
+    inputs.forEach((input) => {
+      const userAnswer = input.value.trim();
+      const correctAnswer = input.getAttribute('data-correct-answer');
 
+      if (userAnswer === correctAnswer) {
+        input.classList.add('border-green-500'); // Correct answer
+        input.classList.remove('border-red-500');
+      } else {
+        input.classList.add('border-red-500'); // Incorrect answer
+        input.classList.remove('border-green-500');
+      }
+    });
+  };
+  
   const handleSavePage = () => {
     if (!pageTitle.trim()) {
       toast({
@@ -592,7 +620,11 @@ export function Editor() {
 
     // Always store current answers regardless of submission state
     const selects = document.querySelectorAll('select[data-correct-answer]');
-    const currentAnswers = Array.from(selects).map((select, index) => {
+    const inputs = document.querySelectorAll('input[data-correct-answer]');
+    const inputslist = document.querySelectorAll('input[data-correct-answers]');
+
+    // Map dropdowns to currentAnswers
+    const dropdownAnswers = Array.from(selects).map((select, index) => {
       const elementId = `quiz-select-${index}`;
       const correctAnswer = select.getAttribute('data-correct-answer');
       const selectedValue = (select as HTMLSelectElement).value;
@@ -603,6 +635,35 @@ export function Editor() {
         elementId,
       };
     });
+
+    // Map inputs to inputAnswers
+    const inputAnswers = Array.from(inputs).map((input, index) => {
+      const elementId = `quiz-input-${index}`;
+      const correctAnswer = input.getAttribute('data-correct-answer');
+      const userAnswer = (input as HTMLInputElement).value.trim();
+      return {
+        value: userAnswer,
+        isCorrect: userAnswer === correctAnswer,
+        correctAnswer: correctAnswer || '',
+        elementId,
+      };
+    });
+
+    // Map inputs to inputAnswers
+    const inputlistAnswers = Array.from(inputslist).map((input, index) => {
+      const elementId = `quiz-list-${index}`;
+      //const correctAnswers = element.dataset.correctAnswers.split(',');
+      const correctAnswers = input.getAttribute('data-correct-answers').split(',');
+      const userAnswer = (input as HTMLInputElement).value.trim();
+      return {
+        value: userAnswer,
+        isCorrect: correctAnswers.includes(userAnswer),
+        correctAnswer: input.getAttribute('data-correct-answers') || '',
+        elementId,
+      };
+    });
+    // Combine both arrays
+    const currentAnswers = [...dropdownAnswers, ...inputAnswers,...inputlistAnswers];
 
     setSectionAnswers(prev => ({
       ...prev,
@@ -685,8 +746,59 @@ export function Editor() {
         pageScores[currentPage.id] = (pageScores[currentPage.id] || 0) + 1;
         sectionScores[currentSection.id] = (sectionScores[currentSection.id] || 0) + 1;
       }
+
+
+      
+    });
+    
+    const inputs = previewContainer.querySelectorAll('input[data-correct-answer]');
+    let input_score = 0;
+    const input_total = inputs.length;
+
+    //const pageScores: Record<number, number> = {};
+    //const sectionScores: Record<number, number> = {};
+
+    inputs.forEach((input, index) => {
+      const elementId = `quiz-input-${index}`;
+      input.setAttribute('id', elementId);
+
+      const correctAnswer = (input as HTMLInputElement).getAttribute('data-correct-answer');
+      const selectedValue = (input as HTMLInputElement).value;
+      const isCorrect = selectedValue === correctAnswer;
+
+      answers.push({
+        value: selectedValue,
+        isCorrect,
+        correctAnswer: correctAnswer || '',
+        elementId,
+      });
+
     });
 
+    const inputslist = previewContainer.querySelectorAll('input[data-correct-answers]');
+    let input_list_score = 0;
+    const input_list_total = inputslist.length;
+
+    //const pageScores: Record<number, number> = {};
+    //const sectionScores: Record<number, number> = {};
+
+      inputslist.forEach((input, index) => {
+      const elementId = `quiz-list-${index}`;
+      input.setAttribute('id', elementId);
+
+      const correctAnswers = (input as HTMLInputElement).getAttribute('data-correct-answers').split(",");
+      const selectedValue = (input as HTMLInputElement).value;
+      const isCorrect = correctAnswers.includes(selectedValue);
+
+      answers.push({
+        value: selectedValue,
+        isCorrect,
+        correctAnswer: (input as HTMLInputElement).getAttribute('data-correct-answers') || '',
+        elementId,
+      });
+
+    });
+    
     setSubmittedAnswers(answers);
     // Store answers for the current section
     setSectionAnswers(prev => ({
@@ -713,11 +825,135 @@ export function Editor() {
   }
 
   const transformContent = (htmlContent: string) => {
+    let inputIndex=0;
     let transformedContent = htmlContent.replace(
       /<cloze>(.*?)<\/cloze>/g,
-      (_match, text) => `<input type="text" class="border border-gray-300 rounded px-2 py-1 mx-1" placeholder="${text}" />`
+      (_match, text) => {
+        const elementId = `quiz-input-${inputIndex}`;
+        
+        inputIndex++;
+        // Check both submitted answers and stored section answers
+        const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId) ||
+          (currentSection && sectionAnswers[currentSection.id]?.find(a => a.elementId === elementId));
+
+        let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
+        selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
+
+
+        let feedbackMessage = '';
+        let feedbackClass = 'ml-2 text-sm inline-block';
+        let maxlength = text.length;
+        if (submittedAnswer && quizScore) {
+         
+          if (submittedAnswer.value === '') {
+            selectClass += ' border-yellow-500';
+            feedbackMessage = 'Please select an answer';
+            feedbackClass += ' text-yellow-500';
+          } else if (submittedAnswer.isCorrect) {
+            selectClass += ' border-green-500';
+            feedbackMessage = 'Correct!';
+            feedbackClass += ' text-green-500';
+          } else {
+            selectClass += ' border-red-500';
+            feedbackMessage = `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
+            feedbackClass += ' text-red-500';
+          }
+        }
+
+        return `
+          <input
+            id="${elementId}"
+            class="${selectClass}"
+            type="text"
+            size="${maxlength}"
+            ${quizScore && submittedAnswer ? `value="${submittedAnswer.value}"` : 'placeholder="Enter your answer"'}
+            class="border border-gray-300 rounded px-2 py-1 mx-1"
+            
+            data-correct-answer="${text}"
+            ${quizScore && submittedAnswer ? 'disabled' : ''}
+          />
+          ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}
+          
+          `;
+
+        
+      }
     );
 
+    let listIndex = 0;
+    transformedContent = transformedContent.replace(
+      /<cloze alternatives="(.*?)"?\s*>(.*?)<\/cloze>/g,
+      (match, itemsStr,label) => {
+        try {
+          const decodedItemsStr = itemsStr
+            .replace(/&quot;/g, '"')
+            .replace(/&apos;/g, "'")
+            .replace(/&amp;/g, '&');
+
+          const items = JSON.parse(decodedItemsStr);
+          if (!Array.isArray(items)) return match;
+
+          const allOptions = [...items];
+          if (!allOptions.includes(label)) {
+            allOptions.push(label);
+          }
+
+          const elementId = `quiz-list-${listIndex}`;
+          
+          // Check both submitted answers and stored section answers
+          const submittedAnswer = submittedAnswers.find(a => a.elementId === elementId) ||
+            (currentSection && sectionAnswers[currentSection.id]?.find(a => a.elementId === elementId));
+
+          let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
+          selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
+
+
+          let feedbackMessage = '';
+          let feedbackClass = 'ml-2 text-sm inline-block';
+          let maxLength = allOptions.reduce((max, str) => Math.max(max, str.length), 0);
+          
+          if (submittedAnswer && quizScore) {
+            if (submittedAnswer.value === '') {
+              selectClass += ' border-yellow-500';
+              feedbackMessage = 'Please select an answer';
+              feedbackClass += ' text-yellow-500';
+            } else if (submittedAnswer.isCorrect) {
+              selectClass += ' border-green-500';
+              feedbackMessage = 'Correct!';
+              feedbackClass += ' text-green-500';
+            } else {
+              selectClass += ' border-red-500';
+              feedbackMessage = `Incorrect. The correct answer was: ${submittedAnswer.correctAnswer}`;
+              feedbackClass += ' text-red-500';
+            }
+          }
+
+          
+          
+          listIndex++;
+
+          return `
+
+          <input
+            id="${elementId}"
+            class="${selectClass}"
+            type="text"
+            size="${maxLength}"
+            ${quizScore && submittedAnswer ? `value="${submittedAnswer.value}"` : 'placeholder="Enter your answer"'}
+            class="border border-gray-300 rounded px-2 py-1 mx-1"
+          
+            data-correct-answers="${allOptions.join(',')}"
+            ${quizScore && submittedAnswer ? 'disabled' : ''}
+          />
+          ${submittedAnswer ? `<span class="${feedbackClass}">${feedbackMessage}</span>` : ''}
+          `;
+        } catch (error) {
+          console.error('Error parsing dropdown items:', error);
+          return match;
+        }
+      }
+    );
+    
     let dropdownIndex = 0;
     transformedContent = transformedContent.replace(
       /<dropdown items="(.*?)"(?:\s+randomize="(\d*)")?\s*>(.*?)<\/dropdown>/g,
@@ -735,7 +971,7 @@ export function Editor() {
           if (!allOptions.includes(label)) {
             allOptions.push(label);
           }
-
+           
           // Only randomize if we haven't submitted answers for this section
           if (randomize && submittedAnswers.length === 0) {
             for (let i = allOptions.length - 1; i > 0; i--) {
@@ -752,6 +988,7 @@ export function Editor() {
           let selectClass = 'border-2 rounded px-2 py-1 mx-1 transition-all duration-200 inline-block';
           selectClass += submittedAnswer?.value ? ' w-fit' : ' min-w-[160px] max-w-[200px]';
 
+          
           let feedbackMessage = '';
           let feedbackClass = 'ml-2 text-sm inline-block';
 
@@ -770,18 +1007,21 @@ export function Editor() {
               feedbackClass += ' text-red-500';
             }
           }
-
-          const options = allOptions.map((item: string) =>
+          longestOption = allOptions.reduce((max, str) => Math.max(max, str.length), 0);
+          
+ const options = allOptions.map((item: string) =>
             `<option value="${item}" ${submittedAnswer?.value === item ? 'selected' : ''}>${item}</option>`
           ).join('');
 
           dropdownIndex++;
 
           return `
+          <span ref="${spanRef}" className="invisible absolute">"${longestOption}"</span>
             <select
               id="${elementId}"
               data-correct-answer="${label}"
               class="${selectClass}"
+              
               ${quizScore && submittedAnswer ? 'disabled' : ''}
             >
               <option value="" disabled ${!submittedAnswer?.value ? 'selected' : ''}>Select...</option>
@@ -1101,12 +1341,12 @@ export function Editor() {
                   init={{
                     base_url: '/tinymce',
                     height: 500,
-                    plugins: "link lists image media table makegap makedropdown wordlistblock makeworddrop code fullscreen searchreplace accordion pagebreak codesample",
+                    plugins: "link lists image media table makegap makedropdown code fullscreen searchreplace accordion pagebreak codesample importcss",
                     toolbar1: "undo redo | bold italic underline forecolor | fontsize | bullist numlist | link image media | table",
-                    toolbar2: "wordlistblock makeworddrop makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
+                    toolbar2: "makegap fullscreen code searchreplace accordion pagebreak codesample makedropdown",
                     content_css: "/tinymce/css/tinymce.css",
                     extended_valid_elements: "cloze[alternatives],dropdown[items|randomize],worddrop[list]",
-                    menubar: false,
+                    menubar: true,
                     content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
                     skin: "oxide",
                     promotion: false,
