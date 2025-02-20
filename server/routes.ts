@@ -181,19 +181,47 @@ export function registerRoutes(app: Express): Server {
   // Get all quizzes
   app.get('/api/quizzes', async (req, res) => {
     try {
+      // Add debug logging
+      console.log('GET /api/quizzes - Auth status:', {
+        isAuthenticated: req.isAuthenticated(),
+        userId: req.user?.id
+      });
+
       // If user is authenticated, return all their quizzes
-      if (req.isAuthenticated()) {
+      if (req.isAuthenticated() && req.user) {
         const allQuizzes = await db.query.quizzes.findMany({
           where: eq(quizzes.userId, req.user.id),
-          orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)]
+          orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)],
+          columns: {
+            id: true,
+            title: true,
+            createdAt: true,
+            updatedAt: true,
+            visibility: true,
+            userId: true
+          }
         });
+
+        console.log('Found quizzes for user:', {
+          userId: req.user.id,
+          quizCount: allQuizzes.length
+        });
+
         return res.json({ quizzes: allQuizzes });
       }
 
       // If not authenticated, return only public quizzes
       const publicQuizzes = await db.query.quizzes.findMany({
         where: eq(quizzes.visibility, 'public'),
-        orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)]
+        orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)],
+        columns: {
+          id: true,
+          title: true,
+          createdAt: true,
+          updatedAt: true,
+          visibility: true,
+          userId: true
+        }
       });
 
       res.json({ quizzes: publicQuizzes });
