@@ -65,7 +65,7 @@ app.use((req, res, next) => {
     }
 
     // Use configurable port with fallback
-    const PORT = Number(process.env.PORT) || 3000;
+    const PORT = Number(process.env.PORT) || 5000;
 
     // Kill any existing connections on this port
     server.on('error', (error: any) => {
@@ -78,7 +78,7 @@ app.use((req, res, next) => {
       }
     });
 
-    server.listen(PORT, () => {
+    server.listen(PORT, '0.0.0.0', () => {
       log(`Server started successfully on port ${PORT}`);
     });
 

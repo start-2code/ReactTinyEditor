@@ -45,6 +45,7 @@ export function registerRoutes(app: Express): Server {
   // Get shared quizzes - Must come before the :id route
   app.get('/api/quizzes/shared', async (req, res) => {
     try {
+      // No authentication check needed since these are public quizzes
       const sharedQuizzes = await db.query.quizzes.findMany({
         where: eq(quizzes.visibility, 'public'),
         orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)],
@@ -180,11 +181,22 @@ export function registerRoutes(app: Express): Server {
   // Get all quizzes
   app.get('/api/quizzes', async (req, res) => {
     try {
-      const allQuizzes = await db.query.quizzes.findMany({
+      // If user is authenticated, return all their quizzes
+      if (req.isAuthenticated()) {
+        const allQuizzes = await db.query.quizzes.findMany({
+          where: eq(quizzes.userId, req.user.id),
+          orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)]
+        });
+        return res.json({ quizzes: allQuizzes });
+      }
+
+      // If not authenticated, return only public quizzes
+      const publicQuizzes = await db.query.quizzes.findMany({
+        where: eq(quizzes.visibility, 'public'),
         orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)]
       });
 
-      res.json({ quizzes: allQuizzes });
+      res.json({ quizzes: publicQuizzes });
     } catch (error) {
       console.error('Error fetching quizzes:', error);
       res.status(500).json({ message: 'Failed to fetch quizzes' });
@@ -309,6 +321,11 @@ export function registerRoutes(app: Express): Server {
 
       if (!quiz) {
         return res.status(404).json({ message: 'Quiz not found' });
+      }
+
+      // For private quizzes, require authentication
+      if (quiz.visibility === 'private' && !req.isAuthenticated()) {
+        return res.status(401).json({ message: 'Please log in to access this quiz' });
       }
 
       res.json({ quiz });
