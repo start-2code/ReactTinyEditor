@@ -42,6 +42,27 @@ const ensureAdmin = (req: Request, res: Response, next: NextFunction) => {
 
 
 export function registerRoutes(app: Express): Server {
+  // Get shared quizzes - Must come before the :id route
+  app.get('/api/quizzes/shared', async (req, res) => {
+    try {
+      const sharedQuizzes = await db.query.quizzes.findMany({
+        where: eq(quizzes.visibility, 'public'),
+        orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)],
+        columns: {
+          id: true,
+          title: true,
+          createdAt: true,
+          visibility: true
+        }
+      });
+
+      res.json({ quizzes: sharedQuizzes });
+    } catch (error) {
+      console.error('Error fetching shared quizzes:', error);
+      res.status(500).json({ message: 'Failed to fetch shared quizzes' });
+    }
+  });
+
   // Save quiz content
   app.post('/api/quizzes', async (req, res) => {
     try {
@@ -133,31 +154,25 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ message: 'Quiz not found' });
       }
 
+      // Allow access to public quizzes without authentication
+      if (quiz.visibility === 'public') {
+        return res.json({ quiz });
+      }
+
+      // For private quizzes, require authentication
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: 'Please log in to access this quiz' });
+      }
+
+      // For private quizzes, check if user is the owner
+      if (quiz.userId !== req.user?.id && !req.user?.isAdmin) {
+        return res.status(403).json({ message: 'You do not have permission to access this quiz' });
+      }
+
       res.json({ quiz });
     } catch (error) {
       console.error('Error fetching quiz:', error);
       res.status(500).json({ message: 'Failed to fetch quiz' });
-    }
-  });
-
-  // Get shared quizzes
-  app.get('/api/quizzes/shared', async (req, res) => {
-    try {
-      const sharedQuizzes = await db.query.quizzes.findMany({
-        where: eq(quizzes.visibility, 'public'),
-        orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)],
-        columns: {
-          id: true,
-          title: true,
-          createdAt: true,
-          visibility: true
-        }
-      });
-
-      res.json({ quizzes: sharedQuizzes });
-    } catch (error) {
-      console.error('Error fetching shared quizzes:', error);
-      res.status(500).json({ message: 'Failed to fetch shared quizzes' });
     }
   });
 
@@ -334,9 +349,26 @@ export function registerRoutes(app: Express): Server {
     try {
       const { quizId, userId, score, maxScore, pageScores, sectionScores, answers } = req.body;
 
-      if (!quizId || !userId || score === undefined || !maxScore) {
+      if (!quizId || score === undefined || !maxScore) {
         return res.status(400).json({ message: 'Missing required fields' });
       }
+
+      // Check if quiz is public
+      const quiz = await db.query.quizzes.findFirst({
+        where: eq(quizzes.id, quizId)
+      });
+
+      if (!quiz) {
+        return res.status(404).json({ message: 'Quiz not found' });
+      }
+
+      // For private quizzes, require authentication
+      if (quiz.visibility === 'private' && !req.isAuthenticated()) {
+        return res.status(401).json({ message: 'Please log in to submit quiz attempts' });
+      }
+
+      // Use authenticated user's ID if available, otherwise use null for anonymous attempts
+      const submissionUserId = req.isAuthenticated() ? req.user.id : null;
 
       // For now, just acknowledge the submission
       res.json({
@@ -344,7 +376,7 @@ export function registerRoutes(app: Express): Server {
         attempt: {
           id: Date.now(),
           quizId,
-          userId,
+          userId: submissionUserId,
           score,
           maxScore,
           pageScores,

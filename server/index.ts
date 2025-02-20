@@ -55,7 +55,6 @@ app.use((req, res, next) => {
       const status = err.status || err.statusCode || 500;
       const message = err.message || "Internal Server Error";
       res.status(status).json({ message });
-      throw err;
     });
 
     // Setup Vite in development
@@ -66,7 +65,7 @@ app.use((req, res, next) => {
     }
 
     // Use configurable port with fallback
-    const PORT = process.env.PORT || 3000;
+    const PORT = Number(process.env.PORT) || 3000;
 
     // Kill any existing connections on this port
     server.on('error', (error: any) => {
@@ -74,12 +73,12 @@ app.use((req, res, next) => {
         log(`Port ${PORT} is in use, retrying...`);
         setTimeout(() => {
           server.close();
-          server.listen(PORT, "0.0.0.0");
+          server.listen(PORT);
         }, 1000);
       }
     });
 
-    server.listen(PORT, "0.0.0.0", () => {
+    server.listen(PORT, () => {
       log(`Server started successfully on port ${PORT}`);
     });
 
