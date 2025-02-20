@@ -165,7 +165,7 @@ export function registerRoutes(app: Express): Server {
         return res.status(401).json({ message: 'Please log in to access this quiz' });
       }
 
-      // For private quizzes, check if user is the owner
+      // For private quizzes, check if user is the owner or admin
       if (quiz.userId !== req.user?.id && !req.user?.isAdmin) {
         return res.status(403).json({ message: 'You do not have permission to access this quiz' });
       }
