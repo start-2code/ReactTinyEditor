@@ -20,7 +20,8 @@ function App() {
   // Only redirect for protected routes
   useEffect(() => {
     if (!isLoading && !user) {
-      const protectedRoutes = ['/editor', '/quiz'];
+      // Only protect the editor routes and my-quizzes, allow shared quiz routes
+      const protectedRoutes = ['/editor', '/my-quizzes'];
       const isProtectedRoute = protectedRoutes.some(route => location.startsWith(route));
       if (isProtectedRoute && location !== '/auth') {
         setLocation('/auth');
