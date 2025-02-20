@@ -1,9 +1,19 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { db } from "@db";
 import { quizzes, pages, sections } from "@db/schema";
 import { eq, desc, asc } from "drizzle-orm";
 import { setupAuth } from "./auth";
+
+// Extend express Request type to include auth properties
+declare global {
+  namespace Express {
+    interface User {
+      id: number;
+      isAdmin: boolean;
+    }
+  }
+}
 
 // Middleware to ensure user is authenticated
 const ensureAuthenticated = (
@@ -24,7 +34,7 @@ const ensureAdmin = (req: Request, res: Response, next: NextFunction) => {
       .status(401)
       .json({ message: "Please log in to access this resource" });
   }
-  if (!req.user.isAdmin) {
+  if (!req.user?.isAdmin) {
     return res.status(403).json({ message: "Admin access required" });
   }
   next();

@@ -13,18 +13,17 @@ import { useEffect } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Navigation } from "@/components/Navigation";
 
-
 function App() {
   const { user, isLoading } = useUser();
   const [location, setLocation] = useLocation();
 
-  // Redirect unauthenticated users trying to access protected routes
+  // Only redirect for protected routes
   useEffect(() => {
-    if (!isLoading) {
-      if (!user && location !== '/auth') {
+    if (!isLoading && !user) {
+      const protectedRoutes = ['/editor', '/quiz'];
+      const isProtectedRoute = protectedRoutes.some(route => location.startsWith(route));
+      if (isProtectedRoute && location !== '/auth') {
         setLocation('/auth');
-      } else if (user && location === '/auth') {
-        setLocation('/');
       }
     }
   }, [user, isLoading, location, setLocation]);
@@ -37,20 +36,21 @@ function App() {
     );
   }
 
-  // Show auth page if not logged in or explicitly navigating to /auth
-  if (!user || location === "/auth") {
-    return <AuthPage />;
-  }
-
   return (
     <>
       <Navigation />
       <Switch>
-        <Route path="/" component={QuizList} />
-        <Route path="/editor" component={Editor} />
-        <Route path="/quiz/:id" component={Editor} />
+        <Route path="/" component={SharedDashboard} />
+        {user ? (
+          <>
+            <Route path="/my-quizzes" component={QuizList} />
+            <Route path="/editor" component={Editor} />
+            <Route path="/quiz/:id" component={Editor} />
+          </>
+        ) : (
+          <Route path="/auth" component={AuthPage} />
+        )}
         <Route path="/quiz/:id/share" component={SharedQuiz} />
-        <Route path="/shared" component={SharedDashboard} />
         <Route component={NotFound} />
       </Switch>
     </>

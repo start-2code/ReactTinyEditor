@@ -65,8 +65,20 @@ app.use((req, res, next) => {
       serveStatic(app);
     }
 
-    // Start server on port 5000
-    const PORT = 5000;
+    // Use configurable port with fallback
+    const PORT = process.env.PORT || 3000;
+
+    // Kill any existing connections on this port
+    server.on('error', (error: any) => {
+      if (error.code === 'EADDRINUSE') {
+        log(`Port ${PORT} is in use, retrying...`);
+        setTimeout(() => {
+          server.close();
+          server.listen(PORT, "0.0.0.0");
+        }, 1000);
+      }
+    });
+
     server.listen(PORT, "0.0.0.0", () => {
       log(`Server started successfully on port ${PORT}`);
     });
