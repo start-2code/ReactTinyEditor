@@ -1,19 +1,9 @@
-import type { Express, Request, Response, NextFunction } from "express";
+import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { db } from "@db";
 import { quizzes, pages, sections } from "@db/schema";
 import { eq, desc, asc } from "drizzle-orm";
 import { setupAuth } from "./auth";
-
-// Extend express Request type to include auth properties
-declare global {
-  namespace Express {
-    interface User {
-      id: number;
-      isAdmin: boolean;
-    }
-  }
-}
 
 // Middleware to ensure user is authenticated
 const ensureAuthenticated = (
@@ -34,7 +24,7 @@ const ensureAdmin = (req: Request, res: Response, next: NextFunction) => {
       .status(401)
       .json({ message: "Please log in to access this resource" });
   }
-  if (!req.user?.isAdmin) {
+  if (!req.user.isAdmin) {
     return res.status(403).json({ message: "Admin access required" });
   }
   next();
@@ -42,28 +32,6 @@ const ensureAdmin = (req: Request, res: Response, next: NextFunction) => {
 
 
 export function registerRoutes(app: Express): Server {
-  // Get shared quizzes - Must come before the :id route
-  app.get('/api/quizzes/shared', async (req, res) => {
-    try {
-      // No authentication check needed since these are public quizzes
-      const sharedQuizzes = await db.query.quizzes.findMany({
-        where: eq(quizzes.visibility, 'public'),
-        orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)],
-        columns: {
-          id: true,
-          title: true,
-          createdAt: true,
-          visibility: true
-        }
-      });
-
-      res.json({ quizzes: sharedQuizzes });
-    } catch (error) {
-      console.error('Error fetching shared quizzes:', error);
-      res.status(500).json({ message: 'Failed to fetch shared quizzes' });
-    }
-  });
-
   // Save quiz content
   app.post('/api/quizzes', async (req, res) => {
     try {
@@ -155,21 +123,6 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ message: 'Quiz not found' });
       }
 
-      // Allow access to public quizzes without authentication
-      if (quiz.visibility === 'public') {
-        return res.json({ quiz });
-      }
-
-      // For private quizzes, require authentication
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: 'Please log in to access this quiz' });
-      }
-
-      // For private quizzes, check if user is the owner or admin
-      if (quiz.userId !== req.user?.id && !req.user?.isAdmin) {
-        return res.status(403).json({ message: 'You do not have permission to access this quiz' });
-      }
-
       res.json({ quiz });
     } catch (error) {
       console.error('Error fetching quiz:', error);
@@ -177,54 +130,36 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-
-  // Get all quizzes
-  app.get('/api/quizzes', async (req, res) => {
+  // Get shared quizzes
+  app.get('/api/quizzes/shared', async (req, res) => {
     try {
-      // Add debug logging
-      console.log('GET /api/quizzes - Auth status:', {
-        isAuthenticated: req.isAuthenticated(),
-        userId: req.user?.id
-      });
-
-      // If user is authenticated, return all their quizzes
-      if (req.isAuthenticated() && req.user) {
-        const allQuizzes = await db.query.quizzes.findMany({
-          where: eq(quizzes.userId, req.user.id),
-          orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)],
-          columns: {
-            id: true,
-            title: true,
-            createdAt: true,
-            updatedAt: true,
-            visibility: true,
-            userId: true
-          }
-        });
-
-        console.log('Found quizzes for user:', {
-          userId: req.user.id,
-          quizCount: allQuizzes.length
-        });
-
-        return res.json({ quizzes: allQuizzes });
-      }
-
-      // If not authenticated, return only public quizzes
-      const publicQuizzes = await db.query.quizzes.findMany({
+      const sharedQuizzes = await db.query.quizzes.findMany({
         where: eq(quizzes.visibility, 'public'),
         orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)],
         columns: {
           id: true,
           title: true,
           createdAt: true,
-          updatedAt: true,
-          visibility: true,
-          userId: true
+          visibility: true
         }
       });
 
-      res.json({ quizzes: publicQuizzes });
+      res.json({ quizzes: sharedQuizzes });
+    } catch (error) {
+      console.error('Error fetching shared quizzes:', error);
+      res.status(500).json({ message: 'Failed to fetch shared quizzes' });
+    }
+  });
+
+
+  // Get all quizzes
+  app.get('/api/quizzes', async (req, res) => {
+    try {
+      const allQuizzes = await db.query.quizzes.findMany({
+        orderBy: (quizzes, { desc }) => [desc(quizzes.createdAt)]
+      });
+
+      res.json({ quizzes: allQuizzes });
     } catch (error) {
       console.error('Error fetching quizzes:', error);
       res.status(500).json({ message: 'Failed to fetch quizzes' });
@@ -351,11 +286,6 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ message: 'Quiz not found' });
       }
 
-      // For private quizzes, require authentication
-      if (quiz.visibility === 'private' && !req.isAuthenticated()) {
-        return res.status(401).json({ message: 'Please log in to access this quiz' });
-      }
-
       res.json({ quiz });
     } catch (error) {
       console.error('Error fetching shared quiz:', error);
@@ -394,32 +324,9 @@ export function registerRoutes(app: Express): Server {
     try {
       const { quizId, userId, score, maxScore, pageScores, sectionScores, answers } = req.body;
 
-      if (!quizId || score === undefined || !maxScore) {
+      if (!quizId || !userId || score === undefined || !maxScore) {
         return res.status(400).json({ message: 'Missing required fields' });
       }
-
-      // Check if quiz exists and get its visibility
-      const quiz = await db.query.quizzes.findFirst({
-        where: eq(quizzes.id, quizId)
-      });
-
-      if (!quiz) {
-        return res.status(404).json({ message: 'Quiz not found' });
-      }
-
-      // For private quizzes, require authentication
-      if (quiz.visibility === 'private') {
-        if (!req.isAuthenticated()) {
-          return res.status(401).json({ message: 'Please log in to submit private quiz attempts' });
-        }
-        // For private quizzes, ensure the user has permission
-        if (quiz.userId !== req.user?.id && !req.user?.isAdmin) {
-          return res.status(403).json({ message: 'You do not have permission to take this quiz' });
-        }
-      }
-
-      // Use authenticated user's ID if available, otherwise null for anonymous attempts
-      const submissionUserId = req.isAuthenticated() ? req.user.id : null;
 
       // For now, just acknowledge the submission
       res.json({
@@ -427,7 +334,7 @@ export function registerRoutes(app: Express): Server {
         attempt: {
           id: Date.now(),
           quizId,
-          userId: submissionUserId,
+          userId,
           score,
           maxScore,
           pageScores,
